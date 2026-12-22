@@ -19,6 +19,12 @@ Open items reported by the infrastructure agent, not yet done:
 - On staging, basic auth can protect pages only (the API uses the Authorization header); the IP allow-list covers everything.
 - Web configuration (`API_ORIGIN`, CSP origins, `NEXT_PUBLIC_*`) is fixed at build time.
 
+Open security finding on the uncommitted website (must be fixed before `apps/web` is committed):
+- `apps/web/src/components/auth/auth-page.tsx`, `safeNext`: the post-sign-in redirect target is
+  checked with string tests only (control characters such as tab or newline inside the value
+  are not rejected). Parse it with `new URL(value, base)`, require the same origin, reject
+  control characters and backslashes, and return only path + query + hash.
+
 Local load numbers from that agent (one laptop, loopback, 26 vehicles; indicative only):
 search p95 7.6 ms at 20 users and 32.8 ms at 100 users, no errors; 25 customers racing for
 one vehicle over 5 rounds gave exactly one success per round.

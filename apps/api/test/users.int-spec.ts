@@ -217,7 +217,8 @@ describe('profile, phone and documents', () => {
       expect(rows).toHaveLength(3);
       expect(rows.every((r) => r.userId === null && r.consumedAt !== null && r.attempts === 5)).toBe(true);
       // They are purged once they have aged out.
-      await t.prisma.oneTimeCode.updateMany({ data: { createdAt: new Date(Date.now() - 3 * 86_400_000) } });
+      // Three days on. (The clean-up never removes a code that could still be used, so the expiry ages with it.)
+      await t.prisma.oneTimeCode.updateMany({ data: { createdAt: new Date(Date.now() - 3 * 86_400_000), expiresAt: new Date(Date.now() - 3 * 86_400_000 + 600_000) } });
       await t.jobs.runRecurring();
       expect(await t.prisma.oneTimeCode.count({ where: { identifier: u.email } })).toBe(0);
     });

@@ -46,6 +46,12 @@ export class ResetPasswordDto {
   @IsString() @MinLength(10) @MaxLength(128) password: string;
 }
 
+/** The token from the invitation email's link, and the password the new member of staff chooses. */
+export class AcceptInviteDto {
+  @IsString() @Length(20, 200) token: string;
+  @IsString() @MinLength(10) @MaxLength(128) password: string;
+}
+
 export class ChangePasswordDto {
   @IsOptional() @IsString() @MaxLength(128) currentPassword?: string;
   /** For accounts with no password yet: a code from /auth/step-up/request. */

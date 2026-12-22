@@ -175,8 +175,9 @@ export class ManageUsersService {
   }
 
   /**
-   * Creates a staff account nobody knows the password of, then emails the usual reset link so the
-   * person chooses their own. They enrol a second factor at first sign-in.
+   * Creates a staff account nobody knows the password of and emails a single-use invitation so
+   * the person chooses their own. The account, its audit entry and the invitation commit together.
+   * They enrol a second factor at first sign-in.
    */
   async createStaff(actor: AuthUser, data: { email: string; fullName: string; role: Role }, ip?: string) {
     if (!isStaff(data.role)) throw new BadRequestException('role must be a staff role');
@@ -185,9 +186,26 @@ export class ManageUsersService {
       if (await tx.user.findUnique({ where: { email: data.email }, select: { id: true } })) throw conflict('CONFLICT', 'An account with this email already exists');
       const user = await tx.user.create({ data: { email: data.email, fullName: data.fullName, role: data.role, passwordHash }, select: userSelect });
       await this.audit.log({ actor, action: 'user.staff_created', targetType: 'User', targetId: user.id, ip, meta: { role: data.role } }, tx);
+      await this.auth.issueStaffInvite(tx, user);
       return user;
     });
-    await this.auth.forgotPassword(created.email);
     return view(created);
+  }
+
+  /**
+   * Sends a fresh invitation to a member of staff who has not yet set up their account. The
+   * previous link stops working. Someone who has already chosen a password uses "forgot password".
+   */
+  async resendInvite(actor: AuthUser, id: string, ip?: string) {
+    return this.guarded(actor, 'users.roles', async (tx) => {
+      await this.target(tx, id);
+      const user = await tx.user.findUniqueOrThrow({ where: { id }, select: userSelect });
+      if (!isStaff(user.role)) throw new BadRequestException('Only staff accounts are invited');
+      if (user.status !== 'ACTIVE') throw conflict('NOT_ACTIVE', 'Reactivate the account before inviting again');
+      if (user.emailVerifiedAt) throw conflict('ALREADY_ACCEPTED', 'This person has already set up their account');
+      await this.auth.issueStaffInvite(tx, user);
+      await this.audit.log({ actor, action: 'user.staff_invite_resent', targetType: 'User', targetId: id, ip }, tx);
+      return view(user);
+    });
   }
 }

@@ -12,10 +12,10 @@ import { CodePurpose, User } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { decrypt, encrypt, hmac, randomDigits, randomToken, safeEqual, sha256 } from '../common/crypto';
 import { AuthUser } from '../common/decorators';
-import { addMinutes, DAY } from '../common/time';
+import { addMinutes, DAY, HOUR } from '../common/time';
 import { ENV, Env } from '../config/env';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
 import { isStaff, ROLE_PERMISSIONS } from '../rbac/permissions';
 import { PHONE_RE } from './dto';
 import { GoogleVerifier } from './google.verifier';
@@ -26,6 +26,8 @@ const CODE_TTL_MIN = 10;
 const CODE_MAX_ATTEMPTS = 5;
 const CODE_RESEND_SECONDS = 60;
 const RESET_TTL_MIN = 30;
+/** A new member of staff may not open their email for a weekend; the invitation waits three days. */
+export const INVITE_TTL_HOURS = 72;
 const LOCK_AFTER_FAILURES = 5;
 const REFRESH_REUSE_GRACE_MS = 10_000;
 /** Wrong guesses allowed per identifier and purpose in a day, however many codes are issued. */
@@ -446,7 +448,70 @@ export class AuthService {
         data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
       });
       await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      // A password chosen this way makes any staff invitation still in the inbox pointless; it must not stay usable.
+      await tx.oneTimeCode.updateMany({ where: { purpose: 'STAFF_INVITE', userId: user.id, consumedAt: null }, data: { consumedAt: new Date() } });
       await this.audit.log({ actor: user, action: 'auth.password_reset', targetType: 'User', targetId: user.id }, tx);
+    });
+  }
+
+  // ───────────── staff invitations ─────────────
+
+  /**
+   * Emails a new member of staff a single-use link to choose their password. Only the hash of
+   * the token is stored. Any earlier invitation for the same person stops working, so there is
+   * never more than one live link. Runs in the caller's transaction, with the account's creation
+   * or the re-send's audit entry.
+   */
+  async issueStaffInvite(tx: Tx, user: { id: string; email: string }): Promise<void> {
+    const now = new Date();
+    await tx.oneTimeCode.updateMany({ where: { purpose: 'STAFF_INVITE', userId: user.id, consumedAt: null }, data: { consumedAt: now } });
+    const token = randomToken(32);
+    await tx.oneTimeCode.create({
+      data: {
+        purpose: 'STAFF_INVITE',
+        identifier: user.email,
+        userId: user.id,
+        secretHash: sha256(token),
+        expiresAt: new Date(now.getTime() + INVITE_TTL_HOURS * HOUR),
+      },
+    });
+    // In the URL fragment, like the reset link, so the token never reaches a server or proxy log.
+    await this.notifications.send(
+      'EMAIL',
+      user.email,
+      `You have been given a staff account. Use this link to choose your password. It works once and expires in ${INVITE_TTL_HOURS} hours.\n\n${this.env.WEB_ORIGIN}/admin/accept-invite#token=${token}\n\nYou will set up a second sign-in step the first time you sign in. If you were not expecting this, ignore this email.`,
+      { subject: 'Set up your staff account', sensitive: true, tx },
+    );
+  }
+
+  /**
+   * Accepts a staff invitation by choosing a password. Following the emailed link proves the
+   * address, so it is marked verified. Nothing else changes: no session is started or ended, and
+   * the second factor is enrolled at first sign-in as for any member of staff.
+   */
+  async acceptStaffInvite(token: string, password: string, client: ClientInfo = {}): Promise<void> {
+    const invalid = () => new BadRequestException({ statusCode: 400, code: 'INVITE_INVALID', message: 'This invitation is invalid or has expired' });
+    const row = await this.prisma.oneTimeCode.findFirst({
+      where: { purpose: 'STAFF_INVITE', secretHash: sha256(token), consumedAt: null, expiresAt: { gt: new Date() } },
+    });
+    if (!row?.userId) throw invalid();
+    const user = await this.prisma.user.findUnique({ where: { id: row.userId } });
+    // An invitation is only good for the account it was sent to, while that account is active staff.
+    if (!user || user.status !== 'ACTIVE' || !isStaff(user.role) || user.email !== row.identifier) throw invalid();
+    const problem = passwordProblem(password, [user.email.split('@')[0], ...user.fullName.split(/\s+/)]);
+    if (problem) throw new BadRequestException(problem);
+    const passwordHash = await hashPassword(password);
+    await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const claimed = await tx.oneTimeCode.updateMany({ where: { id: row.id, consumedAt: null, expiresAt: { gt: now } }, data: { consumedAt: now } });
+      if (claimed.count === 0) throw invalid();
+      // Re-checked in the same statement that writes: the account may have been suspended or demoted a moment ago.
+      const updated = await tx.user.updateMany({
+        where: { id: user.id, status: 'ACTIVE', role: user.role },
+        data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: user.emailVerifiedAt ?? now },
+      });
+      if (updated.count === 0) throw invalid();
+      await this.audit.log({ actor: user, action: 'auth.invite_accepted', targetType: 'User', targetId: user.id, ip: client.ip }, tx);
     });
   }
 

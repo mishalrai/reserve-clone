@@ -8,7 +8,7 @@ the customer website exists but has no automated tests, and there is no admin in
 - Done: reference investigation and documents; database; authentication; search and pricing;
   booking holds, checkout, promo codes, cancellation; payments against a ConnectIPS simulator; profile, phone verification,
   identity documents and account deletion.
-- Tests: 51 unit and 670 integration tests pass against a real PostgreSQL database.
+- Tests: 75 unit and 705 integration tests pass against a real PostgreSQL database.
 - Security: 30 findings recorded so far, 29 fixed with regression tests, 1 accepted as low (SF-11).
 - Admin API is complete (fleet, operations, catalogue, promotions, users, reports, content).
 - Customer website is built and committed (lint, typecheck and build pass; exercised by hand in a browser, no automated tests yet).

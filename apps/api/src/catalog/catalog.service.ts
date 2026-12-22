@@ -40,6 +40,13 @@ export class CatalogService {
     return { items, total };
   }
 
+  /** One active location, with the same fields as the list. Inactive ones are reported as not found. */
+  async location(id: string) {
+    const location = await this.prisma.location.findFirst({ where: { id, isActive: true }, select: locationView });
+    if (!location) throw new NotFoundException('Location not found');
+    return location;
+  }
+
   vehicleTypes() {
     return this.prisma.vehicleType.findMany({
       where: { isActive: true },

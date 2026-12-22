@@ -26,6 +26,8 @@ export const bookingInclude = {
   payments: { orderBy: { createdAt: 'desc' } },
   refunds: { orderBy: { createdAt: 'desc' } },
   events: { orderBy: { createdAt: 'asc' } },
+  // Only the code itself: its limits and usage counts are staff information.
+  promoCode: { select: { code: true } },
 } satisfies Prisma.BookingInclude;
 
 export type FullBooking = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
@@ -210,8 +212,11 @@ export class BookingsService implements OnModuleInit {
       pickupAt: b.pickupAt,
       returnAt: b.returnAt,
       etaAt: quote.etaAt ?? null,
+      tourPackageId: b.tourPackageId,
       packageTitle: quote.packageTitle ?? null,
+      hourlyPlanId: b.hourlyPlanId,
       hourlyPlanName: quote.hourlyPlanName ?? null,
+      hotDealId: b.hotDealId,
       passengers: b.passengers,
       contact: { name: b.contactName, phone: b.contactPhone, email: b.contactEmail },
       pickupPoint: b.pickupPoint,
@@ -228,6 +233,8 @@ export class BookingsService implements OnModuleInit {
         totalPaisa: b.totalPaisa,
         basis: quote.basis,
       },
+      /** The promo code applied to this booking, as the customer typed it; null when there is none. */
+      promoCode: b.promoCode?.code ?? null,
       payment: {
         method: b.paymentMethod,
         plan: b.paymentPlan,

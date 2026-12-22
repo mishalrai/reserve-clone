@@ -6,9 +6,8 @@ Everything described below is committed unless stated. The self-paced `/loop` is
 must be restarted by the owner if unattended running is still wanted.
 
 State:
-- **API**: complete. Last full run 51 unit + 670 integration tests passing, lint and
-  type-check clean. (Commits `fe8a034` to `07b6244` had one failing test in the user-management
-  suite, caused by the reset-link change and missed because only the auth suite was run.)
+- **API**: complete. Last full run 75 unit + 705 integration tests passing; lint and type-check
+  clean; `pnpm audit --prod --audit-level high` passes (one moderate advisory left, mitigated: SF-40).
 - **Customer website (`apps/web`)**: committed. Built by a parallel agent, which reported
   exercising search → hold → checkout → payment (simulator) → booking → cancel in Chromium
   against the real API, and no horizontal overflow on 16 pages at 390/768/1280 px. Verified
@@ -22,19 +21,18 @@ Not started: admin dashboard UI; Playwright end-to-end, responsive and accessibi
 (`e2e/`); staging deployment.
 
 Open items:
-- SF-35: `infra/scripts/verify-restore.sh` runs as the database superuser.
 - SF-37, SF-38 and the web half of SF-39 (web sign-out and cross-tab session fixes) are coded but have only passed lint, typecheck and build. They need browser tests: sign out with the network cut then reload; sign in as a second account in another tab.
-- API gaps the website ran into: no public settings endpoint (advance %, hold minutes, lead
-  time, support contact are hard-coded or from env in the web app); the booking view lacks
-  `tourPackageId`, `hourlyPlanId`, `hotDealId` and the applied promo code; one `sort` parameter
-  only; no location-by-id lookup; a cash hot-deal booking takes the deal off sale while still
-  unconfirmed; the FAQ page reads only the first 20 FAQs.
+- The API now has `GET /settings/public`, `GET /locations/:id`, and `tourPackageId`, `hourlyPlanId`,
+  `hotDealId`, `promoCode` on the booking view, but **the website does not use them yet** (it still
+  hard-codes advance %, lead time and support contact). Remaining API gaps: one `sort` parameter only;
+  the FAQ page reads only the first 20 FAQs.
+- Staff invitations: the API sends `WEB_ORIGIN/admin/accept-invite#token=…` and accepts at
+  `POST /auth/invite/accept {token, password}`; the web accept page has to exist in the admin UI.
 - Website paths written but not exercised: Google sign-in, phone-code sign-in, emailed
   step-up code, the refresh-race retry, result pagination, real vehicle photos.
-- `STORAGE_DRIVER=s3` is accepted by configuration but throws at start-up; uploads are on
-  local disk and not covered by the database backup. API logs are not structured.
-- The audit log has no database-level append-only rule; settings are cached per process for
-  10 s; new staff are invited through the 30-minute reset link.
+- The S3 storage driver is implemented and unit-tested with the SDK mocked; it has never been run
+  against a real bucket. With local storage, uploads are not covered by the database backup.
+- The audit-log trigger does not stop the table owner or a superuser (SF-42).
 - The dev database holds leftovers from manual testing (a test customer, a closed account).
 
 First steps on resume: `git status`; re-run the API checks (`pnpm test`, `pnpm test:int`,

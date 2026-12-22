@@ -11,3 +11,12 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   '@swc/core': true
+# Security patches for transitive dependencies of Prisma's CLI tooling (@prisma/config), which
+# pins vulnerable versions in every 6.x release. Remove when Prisma ships patched pins.
+#   effect       GHSA-7589-6fvf-x4pw  (patched in 3.22.1; same major)
+#   deepmerge-ts GHSA-ggr8-5vv4-36mx  (patched only in 8.0.0; the `deepmerge` export Prisma uses is unchanged)
+minimumReleaseAgeExclude:
+  - '@aws-sdk/client-s3@3.1195.0'
+overrides:
+  '@prisma/config>effect': 3.22.6
+  '@prisma/config>deepmerge-ts': 8.0.3

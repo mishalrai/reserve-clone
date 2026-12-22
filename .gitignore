@@ -19,3 +19,4 @@ blob-report/
 *.p12
 backups/
 /apps/api/storage-test/
+/apps/api/storage-e2e/

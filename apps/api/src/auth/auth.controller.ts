@@ -7,6 +7,7 @@ import { DAY } from '../common/time';
 import { ENV, Env } from '../config/env';
 import { AuthService, SessionTokens } from './auth.service';
 import {
+  AcceptInviteDto,
   ChangePasswordDto,
   EmailDto,
   GoogleDto,
@@ -178,6 +179,15 @@ export class AuthController {
   @Sensitive()
   async reset(@Body() dto: ResetPasswordDto) {
     await this.auth.resetPassword(dto.token, dto.password);
+  }
+
+  /** A new member of staff chooses their password with the single-use token from their invitation. */
+  @Post('invite/accept')
+  @HttpCode(204)
+  @Public()
+  @Sensitive()
+  async acceptInvite(@Body() dto: AcceptInviteDto, @Req() req: Request) {
+    await this.auth.acceptStaffInvite(dto.token, dto.password, this.client(req));
   }
 
   @Post('password/change')

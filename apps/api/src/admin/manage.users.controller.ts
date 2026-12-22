@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Role, UserStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsEnum, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
@@ -69,6 +70,15 @@ export class ManageUsersController {
   @Permissions('users.roles')
   changeRole(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: RoleDto, @ClientIp() ip?: string) {
     return this.users.changeRole(user, id, dto.role, ip);
+  }
+
+  /** For staff who have not yet accepted: a new single-use invitation; the earlier link stops working. */
+  @Post(':id/invite')
+  @HttpCode(200)
+  @Permissions('users.roles')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  resendInvite(@CurrentUser() user: AuthUser, @Param('id') id: string, @ClientIp() ip?: string) {
+    return this.users.resendInvite(user, id, ip);
   }
 
   @Post(':id/mfa-reset')

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService, Tx } from '../prisma/prisma.service';
 
 const tier = z.object({ minHoursBefore: z.number().min(0), refundPercent: z.number().int().min(0).max(100) });
 
@@ -32,41 +33,76 @@ export const settingsSchema = z.object({
 export type Settings = z.infer<typeof settingsSchema>;
 export type SettingKey = keyof Settings;
 
+/** The settings the customer website needs. Everything else stays behind `settings.manage`. */
+export const publicSettings = (s: Settings) => ({
+  holdMinutes: s.holdMinutes,
+  minLeadMinutes: s.minLeadMinutes,
+  maxAdvanceDays: s.maxAdvanceDays,
+  advancePercent: s.advancePercent,
+  supportPhone: s.supportPhone,
+  supportEmail: s.supportEmail,
+  fullPaymentRefundTiers: s.fullPaymentRefundTiers.map((t) => ({ minHoursBefore: t.minHoursBefore, refundPercent: t.refundPercent })),
+  advanceRefundMinHours: s.advanceRefundMinHours,
+});
+
+export type PublicSettings = ReturnType<typeof publicSettings>;
+
+/**
+ * How long one API process may keep serving the settings it last read. This is also the longest
+ * another instance can lag behind a change: there is no cross-process invalidation, so the
+ * bound is kept short instead. The instance that makes a change drops its copy at once.
+ */
+export const SETTINGS_TTL_MS = 2_000;
+
 @Injectable()
 export class SettingsService {
   private cache: { at: number; value: Settings } | null = null;
+  /** Bumped on every invalidation, so a read that began before a change cannot be cached after it. */
+  private generation = 0;
 
   constructor(private readonly prisma: PrismaService) {}
 
   async get(): Promise<Settings> {
-    if (this.cache && Date.now() - this.cache.at < 10_000) return this.cache.value;
-    const rows = await this.prisma.setting.findMany();
-    const raw = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-    const value = settingsSchema.parse(raw);
-    this.cache = { at: Date.now(), value };
+    if (this.cache && Date.now() - this.cache.at < SETTINGS_TTL_MS) return this.cache.value;
+    const generation = this.generation;
+    const at = Date.now();
+    const value = await this.read(this.prisma);
+    if (generation === this.generation) this.cache = { at, value };
     return value;
   }
 
-  /** Validates the whole resulting configuration before writing anything. */
-  async update(patch: Record<string, unknown>): Promise<Settings> {
-    const current = await this.get();
+  private async read(db: Tx | PrismaService): Promise<Settings> {
+    const rows = await db.setting.findMany();
+    return settingsSchema.parse(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+  }
+
+  /**
+   * Validates the whole resulting configuration before writing anything.
+   *
+   * Pass the caller's transaction to commit the change together with something else (its audit
+   * entry). The caller must then call `invalidate()` once that transaction has committed: until
+   * then other requests on this instance still read, and may re-cache, the old values.
+   */
+  async update(patch: Record<string, unknown>, tx?: Tx): Promise<Settings> {
     const unknown = Object.keys(patch).filter((k) => !(k in settingsSchema.shape));
     if (unknown.length) throw new Error(`Unknown settings: ${unknown.join(', ')}`);
-    const next = settingsSchema.parse({ ...current, ...patch });
-    await this.prisma.$transaction(
-      Object.keys(patch).map((key) =>
-        this.prisma.setting.upsert({
-          where: { key },
-          create: { key, value: (next as any)[key] },
-          update: { value: (next as any)[key] },
-        }),
-      ),
-    );
-    this.cache = null;
+    const apply = async (db: Tx): Promise<Settings> => {
+      // One change at a time, each validated against the stored values rather than a cached copy.
+      await db.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'settings'}))::text`;
+      const next = settingsSchema.parse({ ...(await this.read(db)), ...patch });
+      for (const key of Object.keys(patch)) {
+        const value = (next as Record<string, unknown>)[key] as Prisma.InputJsonValue;
+        await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+      }
+      return next;
+    };
+    const next = tx ? await apply(tx) : await this.prisma.$transaction(apply);
+    this.invalidate();
     return next;
   }
 
   invalidate(): void {
+    this.generation++;
     this.cache = null;
   }
 }

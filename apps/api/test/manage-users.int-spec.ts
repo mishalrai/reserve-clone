@@ -262,11 +262,18 @@ describe('user management', () => {
     });
   });
 
-  describe('creating staff', () => {
-    it('creates the account with a password nobody knows and emails a link to set one', async () => {
+  describe('creating and inviting staff', () => {
+    const NEW_PASSWORD = 'copper-lantern-58-meadow';
+    const create = async (email = 'new.agent@example.test', role = 'SUPPORT_AGENT') =>
+      (await t.http.post(`${ADMIN}/users/staff`).set(root.auth).send({ email, fullName: 'Nima Lama', role }).expect(201)).body as { id: string; email: string };
+    const inviteToken = async (email: string) => (await lastMessage(t, email)).match(/\/admin\/accept-invite#token=([A-Za-z0-9_-]+)/)![1];
+    const accept = (token: string, password = NEW_PASSWORD) => t.http.post(`${API}/auth/invite/accept`).send({ token, password });
+    const invites = (userId: string) => t.prisma.oneTimeCode.findMany({ where: { purpose: 'STAFF_INVITE', userId }, orderBy: { createdAt: 'asc' } });
+
+    it('creates the account with a password nobody knows and emails a single-use invitation to set one', async () => {
       const email = 'new.agent@example.test';
       const res = await t.http.post(`${ADMIN}/users/staff`).set(root.auth).send({ email: '  New.Agent@Example.test ', fullName: ' Nima Lama ', role: 'SUPPORT_AGENT' }).expect(201);
-      expect(res.body).toMatchObject({ email, fullName: 'Nima Lama', role: 'SUPPORT_AGENT', status: 'ACTIVE', mfaEnabled: false });
+      expect(res.body).toMatchObject({ email, fullName: 'Nima Lama', role: 'SUPPORT_AGENT', status: 'ACTIVE', mfaEnabled: false, emailVerifiedAt: null });
       for (const key of SECRET_KEYS) expect(JSON.stringify(res.body)).not.toContain(key);
       const row = await user(res.body.id);
       expect(row.passwordHash).toMatch(/^\$argon2id\$/);
@@ -275,14 +282,154 @@ describe('user management', () => {
       expect(log).toMatchObject({ actorId: root.id, meta: { role: 'SUPPORT_AGENT' } });
       expect(JSON.stringify(log)).not.toContain(email);
 
+      // A dedicated invitation, not the 30-minute password-reset link.
       const mail = await lastMessage(t, email);
-      const token = mail.match(/reset-password#token=([A-Za-z0-9_-]+)/)![1];
-      const password = 'copper-lantern-58-meadow';
-      await t.http.post(`${API}/auth/password/reset`).send({ token, password }).expect(204);
-      const login = await t.http.post(`${API}/auth/login`).send({ email, password }).expect(200);
+      expect(mail).toContain('http://localhost:3000/admin/accept-invite#token=');
+      expect(mail).not.toContain('reset-password');
+      expect(mail).not.toMatch(/[?&]token=/);
+      expect(await t.prisma.oneTimeCode.count({ where: { purpose: 'PASSWORD_RESET', userId: res.body.id } })).toBe(0);
+      const token = await inviteToken(email);
+      const [invite] = await invites(res.body.id);
+      // Hashed at rest, valid for 72 hours.
+      expect(invite.secretHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(invite.secretHash).not.toBe(token);
+      expect(JSON.stringify(invite)).not.toContain(token);
+      const hours = (invite.expiresAt.getTime() - invite.createdAt.getTime()) / 3_600_000;
+      expect(hours).toBeGreaterThan(71.9);
+      expect(hours).toBeLessThan(72.1);
+      // The invitation is not a password-reset token.
+      await t.http.post(`${API}/auth/password/reset`).send({ token, password: NEW_PASSWORD }).expect(400);
+
+      const before = await t.prisma.session.count({ where: { revokedAt: null } });
+      await accept(token).expect(204);
+      const after = await user(res.body.id);
+      expect(after.emailVerifiedAt).not.toBeNull();
+      expect(after.passwordHash).not.toBe(row.passwordHash);
+      expect(after).toMatchObject({ role: 'SUPPORT_AGENT', status: 'ACTIVE', mfaEnabledAt: null });
+      // Nothing else is touched: nobody is signed in or out by it.
+      expect(await t.prisma.session.count({ where: { revokedAt: null } })).toBe(before);
+      await me(root).expect(200);
+      expect(await audit('auth.invite_accepted', res.body.id)).toMatchObject({ actorId: res.body.id, actorRole: 'SUPPORT_AGENT' });
+
+      const login = await t.http.post(`${API}/auth/login`).send({ email, password: NEW_PASSWORD }).expect(200);
       expect(login.body).toMatchObject({ mfaRequired: true, mfaEnrolled: false });
       // No second factor yet, so no admin access yet.
       await t.http.get(`${ADMIN}/dashboard`).set('Authorization', `Bearer ${login.body.accessToken}`).expect(403);
+
+      // Single use.
+      const again = await accept(token, 'another-password-71-orchid').expect(400);
+      expect(again.body.code).toBe('INVITE_INVALID');
+      await t.http.post(`${API}/auth/login`).send({ email, password: 'another-password-71-orchid' }).expect(401);
+    });
+
+    it('an invitation applies the password rules and survives a refused attempt', async () => {
+      const staff = await create();
+      const token = await inviteToken(staff.email);
+      await accept(token, 'short').expect(400);
+      await accept(token, 'password1234').expect(400);
+      await accept(token, 'nima-lama-is-my-name-99').expect(400);
+      await t.http.post(`${API}/auth/invite/accept`).send({ token, password: NEW_PASSWORD, role: 'SUPER_ADMIN' }).expect(400);
+      await t.http.post(`${API}/auth/invite/accept`).send({ password: NEW_PASSWORD }).expect(400);
+      expect((await user(staff.id)).emailVerifiedAt).toBeNull();
+      await accept(token).expect(204);
+    });
+
+    it('refuses unknown, expired and superseded tokens, and accounts that are no longer active staff', async () => {
+      await accept('x'.repeat(43)).expect(400);
+      // A customer's reset token is not an invitation.
+      await t.http.post(`${API}/auth/password/forgot`).send({ email: customer.email }).expect(202);
+      const resetToken = (await lastMessage(t, customer.email)).match(/reset-password#token=([A-Za-z0-9_-]+)/)![1];
+      await accept(resetToken).expect(400);
+
+      const expired = await create('expired@example.test');
+      const expiredToken = await inviteToken(expired.email);
+      // 71 hours on, it still works; after 72 it does not.
+      await t.prisma.oneTimeCode.updateMany({ where: { userId: expired.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      expect((await accept(expiredToken).expect(400)).body.code).toBe('INVITE_INVALID');
+
+      const suspended = await create('suspended@example.test');
+      const suspendedToken = await inviteToken(suspended.email);
+      await t.http.post(`${ADMIN}/users/${suspended.id}/suspend`).set(root.auth).expect(200);
+      await accept(suspendedToken).expect(400);
+
+      const demoted = await create('demoted@example.test');
+      const demotedToken = await inviteToken(demoted.email);
+      await t.http.patch(`${ADMIN}/users/${demoted.id}/role`).set(root.auth).send({ role: 'CUSTOMER' }).expect(200);
+      await accept(demotedToken).expect(400);
+
+      for (const id of [expired.id, suspended.id, demoted.id]) expect((await user(id)).emailVerifiedAt).toBeNull();
+      expect(await t.prisma.auditLog.count({ where: { action: 'auth.invite_accepted' } })).toBe(0);
+    });
+
+    it('two simultaneous acceptances of one invitation: exactly one wins', async () => {
+      const staff = await create();
+      const token = await inviteToken(staff.email);
+      const results = await Promise.all([accept(token, 'first-choice-83-harbour'), accept(token, 'second-choice-27-willow')]);
+      expect(results.map((r) => r.status).sort()).toEqual([204, 400]);
+      expect(await t.prisma.auditLog.count({ where: { action: 'auth.invite_accepted', targetId: staff.id } })).toBe(1);
+      const winner = results[0].status === 204 ? 'first-choice-83-harbour' : 'second-choice-27-willow';
+      await t.http.post(`${API}/auth/login`).send({ email: staff.email, password: winner }).expect(200);
+    });
+
+    it('a super admin can send the invitation again; the earlier link stops working', async () => {
+      const staff = await create();
+      const first = await inviteToken(staff.email);
+      // 71 hours later the first link would still have worked…
+      const res = await t.http.post(`${ADMIN}/users/${staff.id}/invite`).set(root.auth).expect(200);
+      expect(res.body).toMatchObject({ id: staff.id, email: staff.email, emailVerifiedAt: null });
+      for (const key of SECRET_KEYS) expect(JSON.stringify(res.body)).not.toContain(key);
+      const second = await inviteToken(staff.email);
+      expect(second).not.toBe(first);
+      expect(JSON.stringify(res.body)).not.toContain(second);
+      expect(await audit('user.staff_invite_resent', staff.id)).toMatchObject({ actorId: root.id, actorRole: 'SUPER_ADMIN' });
+      const rows = await invites(staff.id);
+      expect(rows).toHaveLength(2);
+      expect(rows[0].consumedAt).not.toBeNull();
+      expect(rows[1].consumedAt).toBeNull();
+      // …but now only the newest one does.
+      await accept(first).expect(400);
+      await accept(second).expect(204);
+
+      // Once accepted there is nothing to re-send.
+      expect((await t.http.post(`${ADMIN}/users/${staff.id}/invite`).set(root.auth).expect(409)).body.code).toBe('ALREADY_ACCEPTED');
+      expect(await t.prisma.auditLog.count({ where: { action: 'user.staff_invite_resent' } })).toBe(1);
+    });
+
+    it('re-sending needs users.roles and a pending staff account', async () => {
+      const staff = await create();
+      await t.http.post(`${ADMIN}/users/${staff.id}/invite`).set(admin.auth).expect(403);
+      await t.http.post(`${ADMIN}/users/${staff.id}/invite`).set(customer.auth).expect(403);
+      await t.http.post(`${ADMIN}/users/${staff.id}/invite`).expect(401);
+      await t.http.post(`${ADMIN}/users/${customer.id}/invite`).set(root.auth).expect(400);
+      await t.http.post(`${ADMIN}/users/no-such-user/invite`).set(root.auth).expect(404);
+      await t.http.post(`${ADMIN}/users/${admin.id}/invite`).set(root.auth).expect(409);
+      await t.http.post(`${ADMIN}/users/${staff.id}/suspend`).set(root.auth).expect(200);
+      expect((await t.http.post(`${ADMIN}/users/${staff.id}/invite`).set(root.auth).expect(409)).body.code).toBe('NOT_ACTIVE');
+      expect(await invites(staff.id)).toHaveLength(1);
+      expect(await t.prisma.auditLog.count({ where: { action: 'user.staff_invite_resent' } })).toBe(0);
+    });
+
+    it('choosing a password through "forgot password" retires the invitation', async () => {
+      const staff = await create();
+      const token = await inviteToken(staff.email);
+      await t.http.post(`${API}/auth/password/forgot`).send({ email: staff.email }).expect(202);
+      const resetToken = (await lastMessage(t, staff.email)).match(/reset-password#token=([A-Za-z0-9_-]+)/)![1];
+      await t.http.post(`${API}/auth/password/reset`).send({ token: resetToken, password: NEW_PASSWORD }).expect(204);
+      await accept(token, 'another-password-71-orchid').expect(400);
+      await t.http.post(`${API}/auth/login`).send({ email: staff.email, password: NEW_PASSWORD }).expect(200);
+    });
+
+    it('the hourly clean-up of old codes leaves a live invitation alone', async () => {
+      const staff = await create();
+      const token = await inviteToken(staff.email);
+      // Two and a half days old: past the clean-up age, but still inside its 72 hours.
+      await t.prisma.$executeRaw`UPDATE "OneTimeCode" SET "createdAt" = "createdAt" - interval '60 hours', "expiresAt" = "expiresAt" - interval '60 hours' WHERE "userId" = ${staff.id}`;
+      await t.jobs.runRecurring();
+      expect(await invites(staff.id)).toHaveLength(1);
+      await accept(token).expect(204);
+      await t.prisma.$executeRaw`UPDATE "OneTimeCode" SET "createdAt" = "createdAt" - interval '60 hours', "expiresAt" = "expiresAt" - interval '60 hours' WHERE "userId" = ${staff.id}`;
+      await t.jobs.runRecurring();
+      expect(await invites(staff.id)).toHaveLength(0);
     });
 
     it('validates input, refuses a customer role, extra fields and an email already in use', async () => {

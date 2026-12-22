@@ -25,7 +25,8 @@ describe('audit trail, settings, reports and dashboard', () => {
 
   describe('audit viewer', () => {
     beforeEach(async () => {
-      await t.prisma.auditLog.deleteMany();
+      // The log is append-only (UPDATE and DELETE are refused by a trigger); TRUNCATE is how tests clear it.
+      await t.prisma.$executeRaw`TRUNCATE "AuditLog"`;
       const at = (h: number) => new Date(Date.UTC(2026, 0, 10, h));
       await t.prisma.auditLog.createMany({
         data: [

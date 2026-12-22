@@ -1,6 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 /** Postgres SQLSTATE for an exclusion-constraint violation (overlapping allocation). */
 const EXCLUSION_VIOLATION = '23P01';
@@ -10,7 +10,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Errors');
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const res = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const res = http.getResponse<Response>();
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
@@ -39,9 +40,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
-    // Never leak internals; the detail goes to the log only.
-    this.logger.error(exception instanceof Error ? exception.stack : String(exception));
-    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, message: 'Internal server error' });
+    // Never leak internals; the detail goes to the log only. The request id is the one thing
+    // returned, so that whoever reports the failure can quote it and we can find the log line.
+    const id = http.getRequest<Request>()?.id;
+    const requestId = typeof id === 'string' || typeof id === 'number' ? String(id) : undefined;
+    this.logger.error({ requestId, err: exception instanceof Error ? exception : new Error(String(exception)) }, 'Unhandled exception');
+    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, message: 'Internal server error', ...(requestId ? { requestId } : {}) });
   }
 }
 

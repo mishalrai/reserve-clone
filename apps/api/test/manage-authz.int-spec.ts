@@ -72,6 +72,7 @@ const ROUTES: [Method, string, Perm[]][] = [
   ['POST', '/admin/users/x/reactivate', ['users.manage']],
   ['PATCH', '/admin/users/x/role', ['users.roles']],
   ['POST', '/admin/users/x/mfa-reset', ['users.roles']],
+  ['POST', '/admin/users/x/invite', ['users.roles']],
   // audit, settings, reports, dashboard
   ['GET', '/admin/audit-logs', ['audit.view']],
   ['GET', '/admin/settings', ['settings.manage']],
@@ -178,7 +179,7 @@ describe('authorisation of the management API', () => {
 
     it('an admin cannot change roles, create staff, reset second factors or touch settings', () => {
       expect(paths(denied('ADMIN')).sort()).toEqual(
-        ['GET /admin/settings', 'PATCH /admin/settings', 'PATCH /admin/users/x/role', 'POST /admin/users/staff', 'POST /admin/users/x/mfa-reset'].sort(),
+        ['GET /admin/settings', 'PATCH /admin/settings', 'PATCH /admin/users/x/role', 'POST /admin/users/staff', 'POST /admin/users/x/mfa-reset', 'POST /admin/users/x/invite'].sort(),
       );
     });
 

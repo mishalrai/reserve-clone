@@ -90,6 +90,7 @@ enum CodePurpose {
   LOGIN
   PASSWORD_RESET
   STEP_UP
+  STAFF_INVITE
 }
 
 model OneTimeCode {
@@ -508,6 +509,7 @@ model Booking {
   paidPaisa             Int            @default(0)
   refundedPaisa         Int            @default(0)
   promoCodeId           String?
+  promoCode             PromoCode?     @relation(fields: [promoCodeId], references: [id])
   quote                 Json
   holdExpiresAt         DateTime?
   idempotencyKey        String?
@@ -532,6 +534,7 @@ model Booking {
   @@index([userId, createdAt])
   @@index([status, holdExpiresAt])
   @@index([vehicleId])
+  @@index([promoCodeId])
 }
 
 model BookingEvent {
@@ -661,6 +664,7 @@ model PromoCode {
   createdAt        DateTime      @default(now())
 
   redemptions PromoRedemption[]
+  bookings    Booking[]
 }
 
 model PromoRedemption {
@@ -747,6 +751,7 @@ model Setting {
   updatedAt DateTime @updatedAt
 }
 
+/// Append-only: a trigger in SQL rejects UPDATE and DELETE on this table.
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?

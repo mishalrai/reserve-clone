@@ -8,7 +8,7 @@ import { loadEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
   const env = loadEnv();
-  const app = await NestFactory.create(AppModule, { bodyParser: true });
+  const app = await NestFactory.create(AppModule, { bodyParser: true, bufferLogs: true });
   configureApp(app);
 
   // API documentation is a development aid only; it is not served on staging or production.

@@ -45,6 +45,12 @@ export class CatalogController {
     return { items, total, page: q.page, pageSize: q.pageSize };
   }
 
+  @Get('locations/:id')
+  @Public()
+  location(@Param('id') id: string) {
+    return this.catalog.location(id);
+  }
+
   @Get('vehicle-types')
   @Public()
   vehicleTypes() {

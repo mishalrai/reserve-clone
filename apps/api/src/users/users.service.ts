@@ -166,7 +166,8 @@ export class UsersService implements OnModuleInit {
 
   /** One-time codes are useless after a day or two; this also clears limiter rows left by closed accounts. */
   async purgeOldCodes(): Promise<number> {
-    const res = await this.prisma.oneTimeCode.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 2 * 86_400_000) } } });
+    // Never a code that is still valid: a staff invitation lives longer than the two days kept here.
+    const res = await this.prisma.oneTimeCode.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 2 * 86_400_000) }, expiresAt: { lt: new Date() } } });
     return res.count;
   }
 }

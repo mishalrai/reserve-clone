@@ -25,6 +25,12 @@ passes 175 / 0 failed / 24 skipped on a production build):
 - **Infrastructure**: restore drill passes locally as a non-superuser role; no Docker image has
   ever been built or run (daemon unavailable); nothing is deployed.
 
+Home page, 2026-12-22: the "Booked in four steps" section is now one road with a kilometre
+stone per step, a car that drives it once when scrolled into view, and a small drawing of each
+step (`apps/web/src/components/home/journey.tsx`, `.journey-*` in `globals.css`). Checked: web
+lint and typecheck, the two home-page tests of `e2e/tests/a11y.spec.ts` (2 passed), and
+screenshots at 390, 800 and 1440 wide. The full browser suite was not rerun.
+
 Not done:
 - Docker images built and run; staging deployment; staging smoke tests; backup/restore on
   staging. All need Docker and a host from the owner.

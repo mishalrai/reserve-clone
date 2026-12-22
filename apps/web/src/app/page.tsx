@@ -1,18 +1,18 @@
 import { HomeHotDeals } from '@/components/home/hot-deals';
 import { HomeHourly } from '@/components/home/hourly';
+import { Journey, type JourneyStep } from '@/components/home/journey';
 import { Newsletter } from '@/components/home/newsletter';
 import { HomePresetProvider, HomeSearchCard } from '@/components/home/preset';
 import { VehicleArt } from '@/components/search/vehicle-art';
 import { LinkButton } from '@/components/ui/button';
-import { Icon, type IconName } from '@/components/ui/icons';
 import { holdLabel, type SiteSettings } from '@/lib/settings';
 import { loadSettings } from '@/lib/settings.server';
 
-const steps = (settings: SiteSettings): { icon: IconName; title: string; text: string }[] => [
-  { icon: 'search', title: 'Search', text: 'Tell us where and when. You only see vehicles that are free for your trip.' },
-  { icon: 'car', title: 'Choose', text: 'Compare vehicles with the full price, photos and what is included.' },
-  { icon: 'clock', title: 'Reserve', text: `Your vehicle is held for ${holdLabel(settings)} while you add your details.` },
-  { icon: 'wallet', title: 'Pay your way', text: 'Cash on the day, or online in full or as an advance.' },
+const steps = (settings: SiteSettings): JourneyStep[] => [
+  { title: 'Search', text: 'Tell us where and when. You only see vehicles that are free for your trip.' },
+  { title: 'Choose', text: 'Compare vehicles with the full price, photos and what is included.' },
+  { title: 'Reserve', text: `Your vehicle is held for ${holdLabel(settings)} while you add your details.` },
+  { title: 'Pay your way', text: 'Cash on the day, or online in full or as an advance.' },
 ];
 
 export default async function HomePage() {
@@ -51,19 +51,7 @@ export default async function HomePage() {
               How it works
             </LinkButton>
           </div>
-          <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {steps(settings).map((s, i) => (
-              <li key={s.title} className="rounded-card bg-surface p-5 shadow-card">
-                <span className="flex size-12 items-center justify-center rounded-btn bg-tint text-primary">
-                  <Icon name={s.icon} size={24} />
-                </span>
-                <h3 className="mt-3 text-base font-bold">
-                  <span className="text-primary">{i + 1}.</span> {s.title}
-                </h3>
-                <p className="mt-1 text-sm text-secondary">{s.text}</p>
-              </li>
-            ))}
-          </ol>
+          <Journey steps={steps(settings)} hold={holdLabel(settings)} />
         </section>
 
         <Newsletter />

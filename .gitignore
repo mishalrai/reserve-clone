@@ -10,11 +10,11 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
-storage/
+/apps/api/storage/
 *.tsbuildinfo
 .DS_Store
 *.pem
 *.pfx
 *.p12
 backups/
-storage-test/
+/apps/api/storage-test/

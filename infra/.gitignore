@@ -1,0 +1,6 @@
+# The root .gitignore ignores every .env.* file; the example (no real values) must be tracked.
+!.env.staging.example
+# Real configuration, dumps and keys never belong in git.
+.env.staging
+backups/
+secrets/

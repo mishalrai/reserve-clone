@@ -1,0 +1,90 @@
+# Reverse proxy for the Sawari STAGING stack: terminates TLS, restricts who can reach the
+# site, adds security headers, and forwards to the web and API containers.
+#
+# Everything site-specific comes from the environment (see .env.staging.example):
+#   STAGING_DOMAIN            public host name, e.g. staging.example.org
+#   STAGING_TLS               acme (public certificate, default) | internal (Caddy's own CA)
+#   ACME_EMAIL                contact address for the certificate authority
+#   STAGING_ALLOW_CIDRS       space-separated networks allowed in; everyone else gets 403
+#   STAGING_WEB_AUTH          basic (default) | none
+#   STAGING_BASIC_AUTH_USER / STAGING_BASIC_AUTH_HASH   (hash from `caddy hash-password`)
+#
+# Access control, in order:
+#   1. IP allow-list — applies to every request, pages and API alike.
+#   2. HTTP basic auth — applies to pages only. /api/* cannot sit behind basic auth because
+#      the application itself uses the Authorization header (Bearer tokens) on those calls;
+#      the API is covered by the allow-list and by its own authentication.
+# Staging must never be openly public: keep the allow-list narrow, or keep basic auth on, or both.
+{
+	admin off
+}
+
+(tls_acme) {
+	tls {$ACME_EMAIL}
+}
+
+(tls_internal) {
+	tls internal
+}
+
+(web_auth_basic) {
+	basic_auth @pages {
+		{$STAGING_BASIC_AUTH_USER} {$STAGING_BASIC_AUTH_HASH}
+	}
+}
+
+(web_auth_none) {
+	# The IP allow-list is the only gate.
+	vars staging_web_auth none
+}
+
+{$STAGING_DOMAIN} {
+	import tls_{$STAGING_TLS:acme}
+
+	encode zstd gzip
+
+	log {
+		output stdout
+		format json
+	}
+
+	# Uploads are capped at 5 MB by the API; leave room for multipart overhead.
+	request_body {
+		max_size 8MB
+	}
+
+	header {
+		# "?" sets a header only when the application has not already set it.
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# Staging must not be indexed.
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		-Server
+		-X-Powered-By
+	}
+
+	@outside not remote_ip {$STAGING_ALLOW_CIDRS}
+	@apidocs path /api/docs /api/docs/* /api/docs-json /api/docs-yaml
+	@api path /api/*
+	@pages not path /api/*
+
+	# `route` keeps these in the order written.
+	route {
+		respond @outside "Forbidden" 403
+		# The interactive API documentation is not exposed through the proxy.
+		respond @apidocs "Not found" 404
+
+		import web_auth_{$STAGING_WEB_AUTH:basic}
+
+		# The API is reached directly, so it sees exactly one proxy hop and the real client
+		# address in X-Forwarded-For (its rate limits are per client).
+		reverse_proxy @api api:4000 {
+			health_uri /api/v1/health/live
+			health_interval 15s
+		}
+		reverse_proxy web:3000
+	}
+}

@@ -1,0 +1,88 @@
+# syntax=docker/dockerfile:1.7
+# Sawari API. Build from the repository root:
+#
+#   docker build -f infra/Dockerfile.api -t sawari-api:<tag> .
+#   docker build -f infra/Dockerfile.api --target migrate -t sawari-migrate:<tag> .
+#
+# Stages
+#   build    full workspace install, prisma generate, nest build, production-only bundle
+#   migrate  one-shot image with the Prisma CLI: applies migrations and exits
+#   runtime  (default) production dependencies and compiled code only, non-root
+#
+# Nothing secret is copied or baked in: .dockerignore keeps .env files and keys out of the
+# build context, and all configuration arrives through the environment at run time.
+
+ARG NODE_VERSION=24
+
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ENV PNPM_HOME=/pnpm \
+    PATH=/pnpm:$PATH \
+    CI=true \
+    CHECKPOINT_DISABLE=1 \
+    PRISMA_HIDE_UPDATE_MESSAGE=1
+# Prisma's query engine links against OpenSSL.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && corepack enable
+WORKDIR /repo
+
+# ───────────────────────── build ─────────────────────────
+FROM base AS build
+# Manifests first, so the dependency layer is reused until they change.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+# The pnpm version is the one pinned in package.json ("packageManager").
+RUN corepack install
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@sawari/api..."
+
+COPY apps/api apps/api
+# "build" is `prisma generate && nest build`; output lands in apps/api/dist (entry: dist/main.js).
+RUN pnpm --filter @sawari/api build
+# The seed is compiled too, so staging can run it without ts-node.
+RUN cd apps/api \
+ && pnpm exec tsc prisma/seed.ts --outDir dist-seed --module commonjs --target ES2022 \
+      --moduleResolution node --esModuleInterop --skipLibCheck
+
+# A self-contained copy of the package with production dependencies only, then the Prisma
+# client generated inside it (the CLI comes from the full install; running it from /out makes
+# it write the client next to /out's own @prisma/client).
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm --filter @sawari/api deploy --prod /out \
+ && cd /out \
+ && /repo/apps/api/node_modules/.bin/prisma generate \
+ && node -e "require('@prisma/client'); require('@node-rs/argon2')"
+
+# ───────────────────────── migrate ─────────────────────────
+FROM build AS migrate
+WORKDIR /repo/apps/api
+ENV HOME=/tmp
+USER node
+# Applies pending migrations and exits. Needs DATABASE_URL.
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
+
+# ───────────────────────── runtime ─────────────────────────
+FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /data/storage \
+ && chown node:node /data/storage
+WORKDIR /app
+ENV PORT=4000 \
+    STORAGE_LOCAL_DIR=/data/storage \
+    CHECKPOINT_DISABLE=1
+# Owned by root and read-only to the process; only /data/storage (a volume) is writable.
+COPY --from=build /out/node_modules ./node_modules
+COPY --from=build /out/package.json ./package.json
+COPY --from=build /repo/apps/api/dist ./dist
+COPY --from=build /repo/apps/api/dist-seed ./dist-seed
+COPY --from=build /repo/apps/api/prisma ./prisma
+
+USER node
+EXPOSE 4000
+VOLUME ["/data/storage"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/api/v1/health/live').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+CMD ["node", "dist/main.js"]

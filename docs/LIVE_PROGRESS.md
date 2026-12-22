@@ -7,18 +7,26 @@ the working tree, **uncommitted and unverified**. Do not assume any of it works.
 
 | Path | What it is | State when the session ended |
 |---|---|---|
-| `apps/web/` | Customer website (Next.js) | Agent still building; never reported; lint/typecheck/build not confirmed |
-| `infra/`, `.dockerignore` | Dockerfiles, staging compose, Caddy, backup/restore scripts | Agent still working; never reported; Docker daemon was not running so images were not built |
-| `.github/workflows/` | CI and manual staging-deploy skeleton | Written, not run |
-| `load/` | Load-test scripts | Written, results unknown |
-| `apps/api/prisma/seed.ts` | Synthetic seed data | Written, not confirmed idempotent |
-| `docs/DEPLOYMENT_GUIDE.md`, `docs/DEPLOYMENT_STATUS.md` | Rewritten by the infrastructure agent | Uncommitted edits; check claims against reality before keeping |
-| `pnpm-lock.yaml` | Changed by the web app's dependency install | Uncommitted |
+| `apps/web/` | Customer website (Next.js) | **Uncommitted.** Agent was stopped before reporting. Known to fail lint and typecheck (`src/lib/api.ts:182`, `src/components/auth/auth-forms.tsx:109`); `/` returned 404 in a scratch build |
+| `.github/workflows/` | CI and manual staging-deploy skeleton | **Uncommitted on purpose**: never executed, and CI would be red today (see below) |
+| `pnpm-lock.yaml` | Changed by the web app's dependency install | **Uncommitted**; commit together with `apps/web` |
+| `infra/`, `.dockerignore`, `load/`, `apps/api/prisma/seed.ts`, deployment docs | Infrastructure agent's work | **Committed.** Verified by that agent: seed is idempotent; backup/restore drill passed on PostgreSQL 16; compose file and Caddyfile parse; load scripts ran locally. **Not verified:** no Docker image was ever built or run (daemon not running) |
+
+Open items reported by the infrastructure agent, not yet done:
+- `pnpm audit --prod --audit-level high` fails on two transitive advisories (`effect`, `deepmerge-ts`, via Prisma's config package) plus a moderate one in `file-type`. Needs overrides or a Prisma upgrade before CI can be green.
+- `STORAGE_DRIVER=s3` passes configuration checks but throws at start-up; only local disk storage exists, and the database backup does not cover uploaded files.
+- API logs are not structured (`nestjs-pino` is installed but not wired in).
+- On staging, basic auth can protect pages only (the API uses the Authorization header); the IP allow-list covers everything.
+- Web configuration (`API_ORIGIN`, CSP origins, `NEXT_PUBLIC_*`) is fixed at build time.
+
+Local load numbers from that agent (one laptop, loopback, 26 vehicles; indicative only):
+search p95 7.6 ms at 20 users and 32.8 ms at 100 users, no errors; 25 customers racing for
+one vehicle over 5 rounds gave exactly one success per round.
 
 First steps on resume:
-1. `git status` and `git log --oneline | head` — last verified commit is `aa85970` (API complete, 51 unit + 669 integration tests passing).
+1. `git status` and `git log --oneline | head` — the API was last fully tested at `aa85970` (51 unit + 669 integration tests passing). A later commit added two source files that `.gitignore` had been hiding (`apps/api/src/storage/`); before that fix a clean checkout did not compile.
 2. Re-run the API checks to confirm the baseline: in `apps/api`, `pnpm test`, `pnpm test:int`, `npx eslint "src/**/*.ts" "test/**/*.ts"`, `npx tsc --noEmit -p tsconfig.json`.
-3. Review each uncommitted area above as unfinished work: run `pnpm --filter @sawari/web lint typecheck build`; run the seed twice against `sawari_dev`; run `infra/scripts/verify-restore.sh`; read the workflows. Finish or fix, then commit each area separately once it passes.
+3. Finish the website: fix its lint and type errors, get `pnpm --filter @sawari/web build` passing, try it against the API, then commit it with the lockfile. Fix the audit failures, then commit the workflows.
 4. Then continue with "Next tasks" below. The admin dashboard UI and Playwright tests have not been started and need the website first.
 
 Working agreements from the owner in this session: several agents may be run in parallel for

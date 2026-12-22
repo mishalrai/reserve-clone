@@ -1,0 +1,320 @@
+# Sawari — STAGING stack. Not for production.
+#
+#   cd infra
+#   cp .env.staging.example .env.staging      # then fill it in; never commit it
+#   docker compose --env-file .env.staging -f docker-compose.staging.yml build
+#   docker compose --env-file .env.staging -f docker-compose.staging.yml up -d
+#
+# .env.staging is read by Compose only (--env-file). Each container receives just the
+# variables listed under its own `environment:`; nothing gets the whole file.
+#
+# Start order: postgres (healthy) -> migrate (runs once, must succeed) -> api (healthy) -> web -> proxy.
+#
+# One-shot jobs (profile "ops", never started by `up`):
+#   ... run --rm seed              synthetic catalogue, optional first SUPER_ADMIN
+#   ... run --rm backup            pg_dump into ${BACKUP_DIR}
+#   ... run --rm verify-restore    restore drill into a scratch database
+#
+# ConnectIPS: add `-f docker-compose.connectips.yml` once the merchant key exists.
+
+name: sawari-staging
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-api-environment: &api-environment
+  NODE_ENV: staging
+  PORT: "4000"
+  DATABASE_URL: postgresql://${APP_DB_USER:-sawari}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.staging}@postgres:5432/${APP_DB_NAME:-sawari}?schema=public
+  WEB_ORIGIN: https://${STAGING_DOMAIN:?set STAGING_DOMAIN in .env.staging}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env.staging}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY in .env.staging}
+  ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+  WORKER_ENABLED: ${WORKER_ENABLED:-true}
+  # Rate limiting stays on in staging.
+  RATE_LIMIT_DISABLED: "false"
+  EMAIL_DRIVER: ${EMAIL_DRIVER:-log}
+  SMTP_URL: ${SMTP_URL:-}
+  EMAIL_FROM: ${EMAIL_FROM:-Sawari Staging <no-reply@example.test>}
+  SMS_DRIVER: ${SMS_DRIVER:-log}
+  SMS_HTTP_URL: ${SMS_HTTP_URL:-}
+  SMS_HTTP_TOKEN: ${SMS_HTTP_TOKEN:-}
+  SMS_SENDER: ${SMS_SENDER:-}
+  # Only the local driver is implemented; files live on the api_storage volume.
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_DIR: /data/storage
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  CONNECTIPS_ENABLED: ${CONNECTIPS_ENABLED:-false}
+  CONNECTIPS_BASE_URL: ${CONNECTIPS_BASE_URL:-https://uat.connectips.com}
+  CONNECTIPS_MERCHANT_ID: ${CONNECTIPS_MERCHANT_ID:-}
+  CONNECTIPS_APP_ID: ${CONNECTIPS_APP_ID:-}
+  CONNECTIPS_APP_NAME: ${CONNECTIPS_APP_NAME:-}
+  CONNECTIPS_APP_PASSWORD: ${CONNECTIPS_APP_PASSWORD:-}
+  CONNECTIPS_PRIVATE_KEY_PATH: ${CONNECTIPS_PRIVATE_KEY_PATH:-}
+  PAYMENT_SIMULATOR: ${PAYMENT_SIMULATOR:-false}
+
+x-ops-pg: &ops-pg
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGUSER: ${POSTGRES_USER:-postgres}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.staging}
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16-bookworm
+    # The entrypoint starts as root to prepare the data directory, then drops to "postgres";
+    # it needs these capabilities for that step only.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.staging}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+      APP_DB_USER: ${APP_DB_USER:-sawari}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.staging}
+      APP_DB_NAME: ${APP_DB_NAME:-sawari}
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /tmp
+      - /run/postgresql
+    shm_size: 256m
+    # No `ports:` — the database is reachable only on the internal "data" network.
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$APP_DB_USER\" -d \"$$APP_DB_NAME\" -h 127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+          pids: 200
+
+  migrate:
+    <<: *hardening
+    image: sawari-migrate:${IMAGE_TAG:-staging}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+      target: migrate
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${APP_DB_USER:-sawari}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.staging}@postgres:5432/${APP_DB_NAME:-sawari}?schema=public
+    tmpfs:
+      - /tmp
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 200
+
+  api:
+    <<: *hardening
+    image: sawari-api:${IMAGE_TAG:-staging}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+      target: runtime
+    environment:
+      <<: *api-environment
+    volumes:
+      - api_storage:/data/storage
+    tmpfs:
+      - /tmp
+    networks:
+      - app
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+          pids: 300
+
+  web:
+    <<: *hardening
+    image: sawari-web:${IMAGE_TAG:-staging}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+      args:
+        API_ORIGIN: http://api:4000
+        PAYMENT_GATEWAY_ORIGINS: ${PAYMENT_GATEWAY_ORIGINS:-https://uat.connectips.com}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_SUPPORT_PHONE: ${SUPPORT_PHONE:-}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700
+    networks:
+      - app
+    depends_on:
+      api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+          pids: 300
+
+  proxy:
+    <<: *hardening
+    image: caddy:2.10-alpine
+    cap_add:
+      - NET_BIND_SERVICE
+    environment:
+      STAGING_DOMAIN: ${STAGING_DOMAIN:?set STAGING_DOMAIN in .env.staging}
+      STAGING_TLS: ${STAGING_TLS:-acme}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.staging}
+      STAGING_ALLOW_CIDRS: ${STAGING_ALLOW_CIDRS:?set STAGING_ALLOW_CIDRS in .env.staging}
+      STAGING_WEB_AUTH: ${STAGING_WEB_AUTH:-basic}
+      STAGING_BASIC_AUTH_USER: ${STAGING_BASIC_AUTH_USER:-staging}
+      STAGING_BASIC_AUTH_HASH: ${STAGING_BASIC_AUTH_HASH:?set STAGING_BASIC_AUTH_HASH in .env.staging}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    tmpfs:
+      - /tmp
+    networks:
+      - edge
+      - app
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "caddy", "validate", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+          pids: 200
+
+  # ───────────────────────── one-shot jobs ─────────────────────────
+
+  seed:
+    <<: *hardening
+    profiles: ["ops"]
+    image: sawari-api:${IMAGE_TAG:-staging}
+    restart: "no"
+    command: ["node", "dist-seed/seed.js"]
+    environment:
+      NODE_ENV: staging
+      DATABASE_URL: postgresql://${APP_DB_USER:-sawari}:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env.staging}@postgres:5432/${APP_DB_NAME:-sawari}?schema=public
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-}
+    tmpfs:
+      - /tmp
+    networks:
+      - data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backup:
+    <<: *hardening
+    profiles: ["ops"]
+    image: postgres:16-bookworm
+    restart: "no"
+    user: "${BACKUP_UID:-999}:${BACKUP_GID:-999}"
+    entrypoint: ["/scripts/backup.sh"]
+    command: ["${APP_DB_NAME:-sawari}"]
+    environment:
+      <<: *ops-pg
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_MIN_KEEP: ${BACKUP_MIN_KEEP:-3}
+    volumes:
+      - ./scripts:/scripts:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    tmpfs:
+      - /tmp
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  verify-restore:
+    <<: *hardening
+    profiles: ["ops"]
+    image: postgres:16-bookworm
+    restart: "no"
+    user: "999:999"
+    entrypoint: ["/scripts/verify-restore.sh"]
+    command: ["${APP_DB_NAME:-sawari}"]
+    environment:
+      <<: *ops-pg
+      TMPDIR: /tmp
+    volumes:
+      - ./scripts:/scripts:ro
+    tmpfs:
+      - /tmp:size=1g
+    networks:
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  # Published ports live here.
+  edge:
+  # Proxy <-> web <-> api. Also the API's route out (SMTP, SMS provider, ConnectIPS, Google keys).
+  app:
+  # Database only. No route to or from the outside world.
+  data:
+    internal: true
+
+volumes:
+  pgdata:
+  api_storage:
+  caddy_data:
+  caddy_config:

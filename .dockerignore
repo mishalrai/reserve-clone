@@ -1,0 +1,43 @@
+# Build context for infra/Dockerfile.api and infra/Dockerfile.web (context = repository root).
+# Patterns here are anchored at the root unless they start with **/.
+
+# Never send secrets or local configuration to the Docker daemon.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.pfx
+**/*.p12
+**/*.key
+infra/secrets
+infra/backups
+backups
+
+# Rebuilt inside the image.
+**/node_modules
+**/dist
+**/dist-seed
+**/.next
+**/*.tsbuildinfo
+**/coverage
+
+# Not needed to build either image.
+.git
+.github
+.claude
+.playwright-mcp
+docs
+e2e
+load
+infra
+apps/api/test
+playwright-report
+test-results
+blob-report
+**/*.log
+**/.DS_Store
+
+# Uploaded files from local runs. Listed by exact path on purpose: a bare "storage" pattern
+# would also exclude the source directory apps/api/src/storage.
+apps/api/storage
+apps/api/storage-test

@@ -1,0 +1,80 @@
+# syntax=docker/dockerfile:1.7
+# Sawari web (Next.js: customer site and /admin). Build from the repository root:
+#
+#   docker build -f infra/Dockerfile.web -t sawari-web:<tag> \
+#     --build-arg API_ORIGIN=http://api:4000 .
+#
+# next.config.ts reads these at BUILD time (rewrites, the CSP and NEXT_PUBLIC_* values are
+# compiled into the output), so they are build arguments, not run-time settings. None of them
+# is a secret. Changing one means rebuilding the image.
+#
+#   API_ORIGIN                    where the web server forwards /api/* (inside the compose network)
+#   PAYMENT_GATEWAY_ORIGINS       origins the payment form may post to (CSP form-action)
+#   NEXT_PUBLIC_GOOGLE_CLIENT_ID  empty disables Google sign-in
+#   NEXT_PUBLIC_SUPPORT_PHONE / NEXT_PUBLIC_SUPPORT_EMAIL
+
+ARG NODE_VERSION=24
+
+FROM node:${NODE_VERSION}-bookworm-slim AS base
+ENV PNPM_HOME=/pnpm \
+    PATH=/pnpm:$PATH \
+    CI=true \
+    NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /repo
+
+# ───────────────────────── build ─────────────────────────
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/
+RUN corepack install
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter "@sawari/web..."
+
+COPY apps/web apps/web
+
+ARG API_ORIGIN=http://api:4000
+ARG PAYMENT_GATEWAY_ORIGINS="https://uat.connectips.com"
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
+ARG NEXT_PUBLIC_SUPPORT_PHONE=""
+ARG NEXT_PUBLIC_SUPPORT_EMAIL=""
+ENV NODE_ENV=production \
+    API_ORIGIN=${API_ORIGIN} \
+    PAYMENT_GATEWAY_ORIGINS=${PAYMENT_GATEWAY_ORIGINS} \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+# Empty support values are left unset so the application's own defaults apply.
+RUN if [ -n "$NEXT_PUBLIC_SUPPORT_PHONE" ]; then export NEXT_PUBLIC_SUPPORT_PHONE; else unset NEXT_PUBLIC_SUPPORT_PHONE; fi \
+ && if [ -n "$NEXT_PUBLIC_SUPPORT_EMAIL" ]; then export NEXT_PUBLIC_SUPPORT_EMAIL; else unset NEXT_PUBLIC_SUPPORT_EMAIL; fi \
+ && pnpm --filter @sawari/web build
+
+# Production dependencies only.
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm --filter @sawari/web deploy --prod /out
+
+# ───────────────────────── runtime ─────────────────────────
+FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+WORKDIR /app
+ARG API_ORIGIN=http://api:4000
+ARG PAYMENT_GATEWAY_ORIGINS="https://uat.connectips.com"
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
+# next.config.ts is loaded again by `next start`; the same values keep it consistent with the build.
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0 \
+    API_ORIGIN=${API_ORIGIN} \
+    PAYMENT_GATEWAY_ORIGINS=${PAYMENT_GATEWAY_ORIGINS} \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+COPY --from=build /out/node_modules ./node_modules
+COPY --from=build /out/package.json ./package.json
+COPY --from=build /repo/apps/web/next.config.ts ./next.config.ts
+COPY --from=build /repo/apps/web/public ./public
+COPY --from=build /repo/apps/web/.next ./.next
+# The build cache is not needed at run time; the run-time cache directory is a tmpfs in compose.
+RUN rm -rf .next/cache && mkdir -p .next/cache && chown node:node .next/cache
+
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then((r) => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+CMD ["node", "node_modules/next/dist/bin/next", "start", "--port", "3000", "--hostname", "0.0.0.0"]

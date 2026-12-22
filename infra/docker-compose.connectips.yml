@@ -1,0 +1,22 @@
+# Overlay that switches on ConnectIPS (UAT sandbox) for the STAGING API.
+#
+#   docker compose --env-file .env.staging \
+#     -f docker-compose.staging.yml -f docker-compose.connectips.yml up -d
+#
+# Needs CONNECTIPS_MERCHANT_ID, CONNECTIPS_APP_ID, CONNECTIPS_APP_NAME, CONNECTIPS_APP_PASSWORD
+# and CONNECTIPS_PRIVATE_KEY_FILE in .env.staging. The key file stays on the host, outside the
+# repository, and is mounted read-only; it is never copied into an image. With plain Docker
+# Compose a file secret is a bind mount, so the file itself must be readable by uid 1000
+# (the API's user): `chown 1000 key.pem && chmod 400 key.pem`.
+
+services:
+  api:
+    environment:
+      CONNECTIPS_ENABLED: "true"
+      CONNECTIPS_PRIVATE_KEY_PATH: /run/secrets/connectips_private_key
+    secrets:
+      - connectips_private_key
+
+secrets:
+  connectips_private_key:
+    file: ${CONNECTIPS_PRIVATE_KEY_FILE:?set CONNECTIPS_PRIVATE_KEY_FILE in .env.staging}

@@ -470,7 +470,7 @@ export class BookingsService implements OnModuleInit {
     });
     for (const b of due) {
       const locked = await tx.$queryRaw<{ status: BookingStatus }[]>`
-        SELECT "status" FROM "Booking" WHERE "id" = ${b.id} AND "status" IN ('HELD', 'PENDING_PAYMENT') AND "holdExpiresAt" <= now() FOR UPDATE SKIP LOCKED`;
+        SELECT "status" FROM "Booking" WHERE "id" = ${b.id} AND "status" IN ('HELD', 'PENDING_PAYMENT') AND "holdExpiresAt" <= timezone('UTC', now()) FOR UPDATE SKIP LOCKED`;
       if (!locked.length) continue;
       await this.close(tx, { ...b, status: locked[0].status }, 'EXPIRED', { reason: 'Reservation time ran out' });
     }

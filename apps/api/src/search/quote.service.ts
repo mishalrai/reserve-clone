@@ -93,7 +93,7 @@ export class QuoteService {
     let tourPackage: TourPackage | null = null;
     let hourlyPlan: HourlyPlan | null = null;
     let hotDeal: HotDeal | null = null;
-    let startsAt = pickupAt;
+    const startsAt = pickupAt;
     let endsAt: Date;
     let etaAt: Date | null = null;
 

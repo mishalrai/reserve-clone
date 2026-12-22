@@ -81,11 +81,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private claim(limit: number): Promise<Job[]> {
     // Also reclaims jobs whose worker died mid-run (locked for more than five minutes).
     return this.prisma.$queryRaw<Job[]>`
-      UPDATE "Job" SET "status" = 'RUNNING', "lockedAt" = now(), "attempts" = "attempts" + 1
+      UPDATE "Job" SET "status" = 'RUNNING', "lockedAt" = timezone('UTC', now()), "attempts" = "attempts" + 1
       WHERE "id" IN (
         SELECT "id" FROM "Job"
-        WHERE ("status" = 'PENDING' AND "runAt" <= now())
-           OR ("status" = 'RUNNING' AND "lockedAt" < now() - interval '5 minutes')
+        WHERE ("status" = 'PENDING' AND "runAt" <= timezone('UTC', now()))
+           OR ("status" = 'RUNNING' AND "lockedAt" < timezone('UTC', now()) - interval '5 minutes')
         ORDER BY "runAt"
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED

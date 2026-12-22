@@ -1,3 +1,10 @@
+/**
+ * Timestamps are stored as UTC in `timestamp` (no zone) columns, which is how Prisma writes them.
+ * In raw SQL never compare them with bare now(): that is converted using the database session's
+ * time zone and is wrong by the zone offset on any server not set to UTC.
+ * Always write timezone('UTC', now()).
+ */
+
 /** Nepal has a single fixed offset (UTC+05:45) and no daylight saving. */
 export const KTM_OFFSET_MIN = 345;
 

@@ -24,7 +24,7 @@ export class HealthController {
     try {
       const [row] = await this.prisma.$queryRaw<{ failed: bigint; overdue: bigint }[]>`
         SELECT count(*) FILTER (WHERE "status" = 'FAILED') AS failed,
-               count(*) FILTER (WHERE "status" = 'PENDING' AND "runAt" < now() - interval '5 minutes') AS overdue
+               count(*) FILTER (WHERE "status" = 'PENDING' AND "runAt" < timezone('UTC', now()) - interval '5 minutes') AS overdue
         FROM "Job"`;
       return { status: 'ok', jobs: { failed: Number(row.failed), overdue: Number(row.overdue) } };
     } catch {

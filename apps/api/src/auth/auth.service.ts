@@ -174,17 +174,17 @@ export class AuthService {
             UPDATE "User" SET
               "failedLoginCount" = "failedLoginCount" + 1,
               "lockedUntil" = CASE WHEN "failedLoginCount" + 1 >= ${LOCK_AFTER_FAILURES}
-                THEN now() + make_interval(mins => LEAST(60, power(2, LEAST(6, "failedLoginCount" + 1 - ${LOCK_AFTER_FAILURES}))::int))
+                THEN timezone('UTC', now()) + make_interval(mins => LEAST(60, power(2, LEAST(6, "failedLoginCount" + 1 - ${LOCK_AFTER_FAILURES}))::int))
                 ELSE "lockedUntil" END
-            WHERE "id" = ${userId} AND ("lockedUntil" IS NULL OR "lockedUntil" <= now())
+            WHERE "id" = ${userId} AND ("lockedUntil" IS NULL OR "lockedUntil" <= timezone('UTC', now()))
             RETURNING "failedLoginCount" AS n`
         : await this.prisma.$queryRaw<{ n: number }[]>`
             UPDATE "User" SET
               "mfaFailedCount" = "mfaFailedCount" + 1,
               "mfaLockedUntil" = CASE WHEN "mfaFailedCount" + 1 >= ${LOCK_AFTER_FAILURES}
-                THEN now() + make_interval(mins => LEAST(60, power(2, LEAST(6, "mfaFailedCount" + 1 - ${LOCK_AFTER_FAILURES}))::int))
+                THEN timezone('UTC', now()) + make_interval(mins => LEAST(60, power(2, LEAST(6, "mfaFailedCount" + 1 - ${LOCK_AFTER_FAILURES}))::int))
                 ELSE "mfaLockedUntil" END
-            WHERE "id" = ${userId} AND ("mfaLockedUntil" IS NULL OR "mfaLockedUntil" <= now())
+            WHERE "id" = ${userId} AND ("mfaLockedUntil" IS NULL OR "mfaLockedUntil" <= timezone('UTC', now()))
             RETURNING "mfaFailedCount" AS n`;
     return rows.length ? Number(rows[0].n) : null;
   }

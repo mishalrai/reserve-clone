@@ -1,0 +1,244 @@
+'use client';
+
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useId, useMemo, useOptimistic, useState, useTransition } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
+import { fieldBox, labelClass } from '@/components/ui/field';
+import { Icon } from '@/components/ui/icons';
+import { LocationAutocomplete, type PickedLocation } from '@/components/ui/location-autocomplete';
+import { Alert, EmptyState, Pagination, Skeleton } from '@/components/ui/misc';
+import { api, errorMessage } from '@/lib/api';
+import { cn } from '@/lib/cn';
+import { useHydrated, useMinute, useQuery } from '@/lib/hooks';
+import { ktmDayKey } from '@/lib/time';
+import type { EngineType, HotDealsResult, SortKey } from '@/lib/types';
+import { useHold } from '@/lib/use-hold';
+import { DealCard } from './deal-card';
+import { Filters } from './filters';
+
+const PAGE_SIZE = 12;
+const idLike = (v: string | null) => (v && /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : '');
+const isEngine = (v: string): v is EngineType => v === 'PETROL' || v === 'DIESEL' || v === 'ELECTRIC';
+const SORT_KEYS = ['price_asc', 'price_desc', 'year_desc', 'year_asc'];
+
+/** Hot deals with their filters kept in the URL, so a filtered list can be shared. */
+export function HotDealsList() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const dateId = useId();
+  const hydrated = useHydrated();
+  const minute = useMinute();
+  const [drawer, setDrawer] = useState(false);
+  const [showAllRoutes, setShowAllRoutes] = useState(false);
+
+  const f = useMemo(() => {
+    const date = params.get('date') ?? '';
+    const sort = params.get('sort') ?? '';
+    const page = Number(params.get('page') ?? '1');
+    return {
+      from: idLike(params.get('from')),
+      to: idLike(params.get('to')),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+      engine: (params.get('engine') ?? '').split(',').filter(isEngine),
+      sort: (SORT_KEYS.includes(sort) ? sort : '') as SortKey | '',
+      page: Number.isInteger(page) && page >= 1 ? page : 1,
+    };
+  }, [params]);
+
+  const [, startTransition] = useTransition();
+  const [shown, setShown] = useOptimistic({ engine: f.engine, sort: f.sort });
+  const setFilters = (patch: Partial<typeof f>) => {
+    const next = { ...f, page: 1, ...patch };
+    const q = new URLSearchParams();
+    if (next.from) q.set('from', next.from);
+    if (next.to) q.set('to', next.to);
+    if (next.date) q.set('date', next.date);
+    if (next.engine.length) q.set('engine', next.engine.join(','));
+    if (next.sort) q.set('sort', next.sort);
+    if (next.page > 1) q.set('page', String(next.page));
+    const s = q.toString();
+    startTransition(() => {
+      setShown({ engine: next.engine, sort: next.sort });
+      router.replace(s ? `/hot-deals?${s}` : '/hot-deals', { scroll: false });
+    });
+  };
+
+  const key = JSON.stringify(f);
+  const query = useQuery(`deals:${key}`, (signal) =>
+    api<HotDealsResult>('/hot-deals', {
+      signal,
+      query: {
+        fromLocationId: f.from,
+        toLocationId: f.to,
+        // The API filters by the Kathmandu calendar day containing this instant.
+        date: f.date ? `${f.date}T00:00:00+05:45` : undefined,
+        engine: f.engine.join(','),
+        sort: f.sort,
+        page: f.page,
+        pageSize: PAGE_SIZE,
+      },
+    }),
+  );
+  const reload = query.reload;
+  const hold = useHold(
+    useCallback(
+      (code: string | null) => {
+        if (code === 'UNAVAILABLE') reload();
+      },
+      [reload],
+    ),
+  );
+
+  const data = query.data;
+  // Names for the chosen places come from the response; the URL carries only ids.
+  const nameOf = (id: string): PickedLocation | null => {
+    if (!id) return null;
+    for (const r of data?.routes ?? []) {
+      if (r.from?.id === id) return { id, name: r.from.name };
+      if (r.to?.id === id) return { id, name: r.to.name };
+    }
+    return { id, name: 'Selected place' };
+  };
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const withName = (id: string): PickedLocation | null => (id && picked[id] ? { id, name: picked[id] } : nameOf(id));
+  const remember = (v: PickedLocation | null) => {
+    if (v) setPicked((p) => ({ ...p, [v.id]: v.name }));
+  };
+
+  const routes = (data?.routes ?? []).filter((r) => r.from && r.to);
+  const visibleRoutes = showAllRoutes ? routes : routes.slice(0, 4);
+  const hasFilters = Boolean(f.from || f.to || f.date || f.engine.length);
+  const failed = query.error !== undefined && query.error !== null;
+  const today = hydrated && minute ? ktmDayKey(new Date(minute)) : undefined;
+
+  const sidebar = (prefix: string) => <Filters idPrefix={prefix} engine={shown.engine} sort={shown.sort} onEngine={(engine) => setFilters({ engine })} onSort={(sort) => setFilters({ sort })} />;
+
+  return (
+    <div className="mt-6">
+      <form className="grid gap-4 rounded-card bg-surface p-4 shadow-card md:grid-cols-[1fr_1fr_14rem_auto] md:items-end" onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
+        <LocationAutocomplete
+          label="Pickup location"
+          placeholder="Any pickup"
+          value={withName(f.from)}
+          onChange={(v) => {
+            remember(v);
+            setFilters({ from: v?.id ?? '' });
+          }}
+          testId="deal-from"
+        />
+        <LocationAutocomplete
+          label="Destination"
+          placeholder="Any destination"
+          value={withName(f.to)}
+          onChange={(v) => {
+            remember(v);
+            setFilters({ to: v?.id ?? '' });
+          }}
+          excludeId={f.from || undefined}
+          testId="deal-to"
+        />
+        <div>
+          <label htmlFor={dateId} className={labelClass}>
+            Pickup date
+          </label>
+          <input id={dateId} type="date" value={f.date} min={today} onChange={(e) => setFilters({ date: e.target.value })} className={fieldBox} data-testid="deal-date" />
+        </div>
+        <Button variant="outline" disabled={!hasFilters && !f.sort} onClick={() => router.replace('/hot-deals', { scroll: false })} data-testid="deal-clear">
+          Clear
+        </Button>
+      </form>
+
+      {routes.length > 0 && (
+        <section className="mt-5" aria-label="Popular routes">
+          <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-secondary">Popular routes</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {visibleRoutes.map((r) => {
+              const active = f.from === r.from!.id && f.to === r.to!.id;
+              return (
+                <button
+                  key={`${r.from!.id}-${r.to!.id}`}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilters(active ? { from: '', to: '' } : { from: r.from!.id, to: r.to!.id })}
+                  data-testid="deal-route-chip"
+                  className={cn('rounded-pill px-4 py-2 text-sm font-semibold', active ? 'bg-primary text-white' : 'bg-tint text-primary-dark hover:brightness-95')}
+                >
+                  {r.from!.name} → {r.to!.name} ({r.count})
+                </button>
+              );
+            })}
+            {routes.length > 4 && (
+              <button type="button" onClick={() => setShowAllRoutes((v) => !v)} aria-expanded={showAllRoutes} className="rounded-pill px-3 py-2 text-sm font-semibold text-primary underline-offset-2 hover:underline" data-testid="deal-routes-more">
+                {showAllRoutes ? 'Show fewer' : `+ ${routes.length - 4} more route${routes.length - 4 === 1 ? '' : 's'}`}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="hidden self-start rounded-card bg-surface p-6 shadow-card lg:sticky lg:top-20 lg:block" aria-label="Engine and sort">
+          {sidebar('desktop')}
+        </aside>
+        <section aria-label="Deals" aria-busy={query.loading}>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-secondary" aria-live="polite" data-testid="deal-count">
+              {query.loading && !data ? 'Loading deals…' : data ? `${data.total} deal${data.total === 1 ? '' : 's'}` : ''}
+            </p>
+            <Button variant="outline" size="sm" className="lg:hidden" onClick={() => setDrawer(true)} data-testid="filter-open">
+              <Icon name="filter" size={16} />
+              Filter & sort{f.engine.length ? ` (${f.engine.length})` : ''}
+            </Button>
+          </div>
+          {hold.error && (
+            <Alert className="mb-4" testId="hold-error">
+              {hold.error}
+            </Alert>
+          )}
+          {failed ? (
+            <div data-testid="deals-error">
+              <Alert title="Deals could not be loaded">{errorMessage(query.error)}</Alert>
+              <Button className="mt-4" variant="outline" onClick={query.reload}>
+                Try again
+              </Button>
+            </div>
+          ) : !data ? (
+            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-hidden="true">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className="h-96" />
+              ))}
+            </div>
+          ) : data.items.length === 0 ? (
+            <EmptyState
+              icon="flame"
+              title={hasFilters ? 'No deals match these filters' : 'No hot deals right now'}
+              action={
+                hasFilters ? (
+                  <Button variant="outline" onClick={() => router.replace('/hot-deals', { scroll: false })}>
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            >
+              {hasFilters ? 'Try another route or date.' : 'New deals appear as vehicles become free. Check back soon, or search for a regular trip from the home page.'}
+            </EmptyState>
+          ) : (
+            <>
+              <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                {data.items.map((deal) => (
+                  <DealCard key={deal.id} deal={deal} selecting={hold.busyId === deal.id} disabled={hold.busyId !== null && hold.busyId !== deal.id} onSelect={(request) => hold.start(request, deal.id)} />
+                ))}
+              </div>
+              <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPage={(page) => setFilters({ page })} />
+            </>
+          )}
+        </section>
+      </div>
+
+      <Dialog open={drawer} onClose={() => setDrawer(false)} title="Filter & sort" variant="drawer" testId="filter-drawer" footer={<Button className="w-full" onClick={() => setDrawer(false)} data-testid="filter-apply">Show deals</Button>}>
+        {sidebar('mobile')}
+      </Dialog>
+    </div>
+  );
+}

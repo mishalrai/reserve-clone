@@ -1,52 +1,47 @@
 # Live Progress
 
-## Resume here (session ended 2026-12-22, by the owner, mid-work)
+## Resume here (updated 2026-12-22, end of session 1)
 
-The session was stopped while two background agents were still working. Their output is in
-the working tree, **uncommitted and unverified**. Do not assume any of it works.
+Everything described below is committed unless stated. The self-paced `/loop` is stopped and
+must be restarted by the owner if unattended running is still wanted.
 
-| Path | What it is | State when the session ended |
-|---|---|---|
-| `apps/web/` | Customer website (Next.js) | **Uncommitted.** Agent was stopped before reporting. Known to fail lint and typecheck (`src/lib/api.ts:182`, `src/components/auth/auth-forms.tsx:109`); `/` returned 404 in a scratch build |
-| `.github/workflows/` | CI and manual staging-deploy skeleton | **Uncommitted on purpose**: never executed, and CI would be red today (see below) |
-| `pnpm-lock.yaml` | Changed by the web app's dependency install | **Uncommitted**; commit together with `apps/web` |
-| `infra/`, `.dockerignore`, `load/`, `apps/api/prisma/seed.ts`, deployment docs | Infrastructure agent's work | **Committed.** Verified by that agent: seed is idempotent; backup/restore drill passed on PostgreSQL 16; compose file and Caddyfile parse; load scripts ran locally. **Not verified:** no Docker image was ever built or run (daemon not running) |
+State:
+- **API**: complete. Last full run 51 unit + 669 integration tests passing (`aa85970`); later
+  commits were small fixes checked against the affected suites only — re-run the full suite first.
+- **Customer website (`apps/web`)**: committed. Built by a parallel agent, which reported
+  exercising search → hold → checkout → payment (simulator) → booking → cancel in Chromium
+  against the real API, and no horizontal overflow on 16 pages at 390/768/1280 px. Verified
+  here: lint, typecheck and build pass. It has **no automated tests of its own yet**.
+- **Infrastructure**: committed; restore drill passed locally; no Docker image ever built or run.
+- **CI workflows (`.github/`)**: **uncommitted on purpose** — never executed, and
+  `pnpm audit --prod --audit-level high` fails on two transitive advisories (`effect`,
+  `deepmerge-ts`, via Prisma's config package). Fix with overrides or a Prisma upgrade, then commit.
 
-Open items reported by the infrastructure agent, not yet done:
-- `pnpm audit --prod --audit-level high` fails on two transitive advisories (`effect`, `deepmerge-ts`, via Prisma's config package) plus a moderate one in `file-type`. Needs overrides or a Prisma upgrade before CI can be green.
-- `STORAGE_DRIVER=s3` passes configuration checks but throws at start-up; only local disk storage exists, and the database backup does not cover uploaded files.
-- API logs are not structured (`nestjs-pino` is installed but not wired in).
-- On staging, basic auth can protect pages only (the API uses the Authorization header); the IP allow-list covers everything.
-- Web configuration (`API_ORIGIN`, CSP origins, `NEXT_PUBLIC_*`) is fixed at build time.
+Not started: admin dashboard UI; Playwright end-to-end, responsive and accessibility suites
+(`e2e/`); staging deployment.
 
-Open security finding on the uncommitted website (must be fixed before `apps/web` is committed):
-- `apps/web/src/components/auth/auth-page.tsx`, `safeNext`: the post-sign-in redirect target is
-  checked with string tests only (control characters such as tab or newline inside the value
-  are not rejected). Parse it with `new URL(value, base)`, require the same origin, reject
-  control characters and backslashes, and return only path + query + hash.
+Open items:
+- SF-35: `infra/scripts/verify-restore.sh` runs as the database superuser.
+- API gaps the website ran into: no public settings endpoint (advance %, hold minutes, lead
+  time, support contact are hard-coded or from env in the web app); the booking view lacks
+  `tourPackageId`, `hourlyPlanId`, `hotDealId` and the applied promo code; one `sort` parameter
+  only; no location-by-id lookup; a cash hot-deal booking takes the deal off sale while still
+  unconfirmed; the FAQ page reads only the first 20 FAQs.
+- Website paths written but not exercised: Google sign-in, phone-code sign-in, emailed
+  step-up code, the refresh-race retry, result pagination, real vehicle photos.
+- `STORAGE_DRIVER=s3` is accepted by configuration but throws at start-up; uploads are on
+  local disk and not covered by the database backup. API logs are not structured.
+- The audit log has no database-level append-only rule; settings are cached per process for
+  10 s; new staff are invited through the 30-minute reset link.
+- The dev database holds leftovers from manual testing (a test customer, a closed account).
 
-- The reset-password email now puts the token in the URL fragment (`/reset-password#token=…`);
-  the web page must read it from `location.hash`, not the query string.
-- Open: `infra/scripts/verify-restore.sh` runs as the database superuser (SF-35).
+First steps on resume: `git status`; re-run the API checks (`pnpm test`, `pnpm test:int`,
+eslint, tsc in `apps/api`) and the web gates (`pnpm --filter @sawari/web lint typecheck build`);
+then take the next task below.
 
-Local load numbers from that agent (one laptop, loopback, 26 vehicles; indicative only):
-search p95 7.6 ms at 20 users and 32.8 ms at 100 users, no errors; 25 customers racing for
-one vehicle over 5 rounds gave exactly one success per round.
-
-First steps on resume:
-1. `git status` and `git log --oneline | head` — the API was last fully tested at `aa85970` (51 unit + 669 integration tests passing). A later commit added two source files that `.gitignore` had been hiding (`apps/api/src/storage/`); before that fix a clean checkout did not compile.
-2. Re-run the API checks to confirm the baseline: in `apps/api`, `pnpm test`, `pnpm test:int`, `npx eslint "src/**/*.ts" "test/**/*.ts"`, `npx tsc --noEmit -p tsconfig.json`.
-3. Finish the website: fix its lint and type errors, get `pnpm --filter @sawari/web build` passing, try it against the API, then commit it with the lockfile. Fix the audit failures, then commit the workflows.
-4. Then continue with "Next tasks" below. The admin dashboard UI and Playwright tests have not been started and need the website first.
-
-Working agreements from the owner in this session: several agents may be run in parallel for
-this project; keep going without waiting for prompts (a self-paced `/loop` was in use and
-must be restarted after a restart); staging only; the owner's reservenepal.com session was
-used read-only and nothing may be submitted there.
-
-Known gaps not yet addressed: the audit log has no database-level append-only rule; settings
-are cached per process for 10 s; new staff are invited through the 30-minute reset link;
-the automated security review had not yet reported on admin part 2 (`manage.*`, `content`).
+Working agreements from the owner: several agents may run in parallel on this project; keep
+going without waiting for prompts; staging only; the owner's reservenepal.com session was used
+read-only and nothing may be submitted there.
 
 ---
 
@@ -99,19 +94,12 @@ None in the last run.
 ConnectIPS UAT credentials, Google OAuth client id, SMTP, SMS provider, object storage,
 staging host. See RELEASE_CHECKLIST.md.
 
-## In progress (parallel agents, unmerged)
-
-- Customer web app (`apps/web`).
-- Infrastructure: seed data, Dockerfiles, CI workflow, backup/restore scripts, load scripts, deployment guide.
-
 ## Next tasks, in order
 
-1. API: admin module — vehicles, suppliers, drivers, availability blocks, catalogue and
-   pricing, bookings (approve/reject/assign/start/complete/no-show/cancel, with a deadline
-   for pending confirmations), cash payments, refunds, promotions, users (revoke sessions on
-   role change), reports with CSV export, audit viewer, settings. Authorisation matrix tests.
-2. API: content pages, FAQ, newsletter; seed script with synthetic data; OpenAPI check.
-3. Web: Next.js app — design tokens, home/search widget, results, vehicle info, hot deals,
-   auth dialogs, checkout with countdown, payment return, account pages; then admin UI.
-4. Playwright journeys (customer, admin), responsive and accessibility checks.
-5. Load tests, Dockerfiles, CI, backup/restore, deployment guide; update all status docs.
+1. Fix the audit failures and commit the CI workflows.
+2. API: public settings endpoint; add the missing fields to the booking view; location lookup by id.
+3. Admin dashboard UI in `apps/web` (staff sign-in with second factor, then every admin API area).
+4. Playwright suites in `e2e/`: customer and admin journeys, negative cases, responsive at 390/768/1280, accessibility.
+5. Structured logging, S3 storage driver, restore drill as a non-superuser, audit-log protection.
+6. Build and run the Docker images where Docker is available; staging deployment once the owner provides a host.
+7. Update IMPLEMENTATION_BACKLOG.md row by row, TEST_REPORT.md, SECURITY_REPORT.md, release report.

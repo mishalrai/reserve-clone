@@ -1,5 +1,37 @@
 # Live Progress
 
+## Resume here (session ended 2026-12-22, by the owner, mid-work)
+
+The session was stopped while two background agents were still working. Their output is in
+the working tree, **uncommitted and unverified**. Do not assume any of it works.
+
+| Path | What it is | State when the session ended |
+|---|---|---|
+| `apps/web/` | Customer website (Next.js) | Agent still building; never reported; lint/typecheck/build not confirmed |
+| `infra/`, `.dockerignore` | Dockerfiles, staging compose, Caddy, backup/restore scripts | Agent still working; never reported; Docker daemon was not running so images were not built |
+| `.github/workflows/` | CI and manual staging-deploy skeleton | Written, not run |
+| `load/` | Load-test scripts | Written, results unknown |
+| `apps/api/prisma/seed.ts` | Synthetic seed data | Written, not confirmed idempotent |
+| `docs/DEPLOYMENT_GUIDE.md`, `docs/DEPLOYMENT_STATUS.md` | Rewritten by the infrastructure agent | Uncommitted edits; check claims against reality before keeping |
+| `pnpm-lock.yaml` | Changed by the web app's dependency install | Uncommitted |
+
+First steps on resume:
+1. `git status` and `git log --oneline | head` — last verified commit is `aa85970` (API complete, 51 unit + 669 integration tests passing).
+2. Re-run the API checks to confirm the baseline: in `apps/api`, `pnpm test`, `pnpm test:int`, `npx eslint "src/**/*.ts" "test/**/*.ts"`, `npx tsc --noEmit -p tsconfig.json`.
+3. Review each uncommitted area above as unfinished work: run `pnpm --filter @sawari/web lint typecheck build`; run the seed twice against `sawari_dev`; run `infra/scripts/verify-restore.sh`; read the workflows. Finish or fix, then commit each area separately once it passes.
+4. Then continue with "Next tasks" below. The admin dashboard UI and Playwright tests have not been started and need the website first.
+
+Working agreements from the owner in this session: several agents may be run in parallel for
+this project; keep going without waiting for prompts (a self-paced `/loop` was in use and
+must be restarted after a restart); staging only; the owner's reservenepal.com session was
+used read-only and nothing may be submitted there.
+
+Known gaps not yet addressed: the audit log has no database-level append-only rule; settings
+are cached per process for 10 s; new staff are invited through the 30-minute reset link;
+the automated security review had not yet reported on admin part 2 (`manage.*`, `content`).
+
+---
+
 Updated 2026-12-22 (end of session 1). Counts are from IMPLEMENTATION_BACKLOG.md; a
 requirement is "Verified" only when its automated tests ran and passed.
 

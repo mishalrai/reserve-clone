@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Booking, BookingStatus, Prisma, RefundStatus, ReviewStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../audit/audit.service';
@@ -12,6 +12,8 @@ import { PrismaService, Tx } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 
 const conflict = (code: string, message: string) => new ConflictException({ statusCode: 409, code, message });
+/** Refused because the same person would be both making and checking a decision about money or identity. */
+const ownWork = (message: string) => new ForbiddenException({ statusCode: 403, code: 'SEPARATION_OF_DUTIES', message });
 const rupees = (paisa: number) => `Rs. ${(paisa / 100).toFixed(2)}`;
 
 @Injectable()
@@ -218,6 +220,7 @@ export class OperationsService implements OnModuleInit {
     const key = `cash:${id}:${idempotencyKey}`;
     return this.withBooking(id, async (tx, b) => {
       if (await tx.payment.findUnique({ where: { idempotencyKey: key } })) return;
+      if (b.userId === actor.id) throw ownWork('You cannot record a payment on your own booking');
       if (!['PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(b.status)) throw conflict('INVALID_STATE', 'Cash cannot be recorded on this booking');
       const balance = b.totalPaisa - b.paidPaisa;
       if (amountPaisa > balance) throw new BadRequestException(`Only ${rupees(balance)} is outstanding on this booking`);
@@ -251,10 +254,20 @@ export class OperationsService implements OnModuleInit {
     return { items, total };
   }
 
-  /** Marks a successful payment as matched against the bank statement or cash book. */
+  /**
+   * Marks a successful payment as matched against the bank statement or cash book.
+   * Cash must be checked by someone other than the person who recorded receiving it.
+   */
   async reconcile(actor: AuthUser, paymentId: string) {
-    const res = await this.prisma.payment.updateMany({ where: { id: paymentId, status: 'SUCCEEDED', reconciledAt: null }, data: { reconciledAt: new Date(), reconciledById: actor.id } });
-    if (res.count === 0) throw conflict('NOT_RECONCILABLE', 'Only a successful payment that is not yet reconciled can be reconciled');
+    const res = await this.prisma.payment.updateMany({
+      where: { id: paymentId, status: 'SUCCEEDED', reconciledAt: null, OR: [{ recordedById: null }, { recordedById: { not: actor.id } }] },
+      data: { reconciledAt: new Date(), reconciledById: actor.id },
+    });
+    if (res.count === 0) {
+      const p = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { recordedById: true, status: true, reconciledAt: true } });
+      if (p?.status === 'SUCCEEDED' && !p.reconciledAt && p.recordedById === actor.id) throw ownWork('A payment you recorded must be reconciled by someone else');
+      throw conflict('NOT_RECONCILABLE', 'Only a successful payment that is not yet reconciled can be reconciled');
+    }
     await this.audit.log({ actor, action: 'payment.reconciled', targetType: 'Payment', targetId: paymentId });
     return this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { id: true, status: true, reconciledAt: true, reconciledById: true } });
   }
@@ -281,8 +294,11 @@ export class OperationsService implements OnModuleInit {
   }
 
   decideRefund(actor: AuthUser, id: string, approve: boolean, note?: string) {
-    return this.withRefund(id, async (tx, refund) => {
+    return this.withRefund(id, async (tx, refund, booking) => {
       if (refund.status !== 'REQUESTED') throw conflict('INVALID_STATE', 'This refund has already been decided');
+      // Two people: whoever asked for the refund (or would receive it) cannot be the one to approve it.
+      if (refund.requestedById === actor.id) throw ownWork('A refund you requested must be decided by someone else');
+      if (booking.userId === actor.id) throw ownWork('You cannot decide a refund on your own booking');
       // Money that was never owed has to go back; it cannot be declined.
       if (!approve && refund.surplus) throw conflict('SURPLUS_REFUND', 'A payment that was not owed must be refunded');
       if (!approve && !note) throw new BadRequestException('A reason is needed to decline a refund');
@@ -301,6 +317,7 @@ export class OperationsService implements OnModuleInit {
   settleRefund(actor: AuthUser, id: string, reference: string) {
     return this.withRefund(id, async (tx, refund, booking) => {
       if (refund.status !== 'APPROVED') throw conflict('INVALID_STATE', 'Only an approved refund can be settled');
+      if (booking.userId === actor.id || refund.requestedById === actor.id) throw ownWork('This refund must be settled by someone else');
       if (!refund.surplus) {
         if (booking.refundedPaisa + refund.amountPaisa > booking.paidPaisa) throw conflict('OVER_REFUND', 'This would refund more than was paid');
         await tx.booking.update({ where: { id: booking.id }, data: { refundedPaisa: { increment: refund.amountPaisa } } });
@@ -322,11 +339,24 @@ export class OperationsService implements OnModuleInit {
     return { items: rows.map(({ fileId, ...d }) => ({ ...d, file: `/api/v1/files/${fileId}` })), total };
   }
 
-  async reviewDocument(actor: AuthUser, id: string, approve: boolean, note?: string) {
+  /**
+   * A driving licence is only approved with an expiry date the reviewer has read off the
+   * document, and that date must be in the future; self-drive checks rely on it.
+   */
+  async reviewDocument(actor: AuthUser, id: string, approve: boolean, note?: string, expiresOn?: Date) {
     if (!approve && !note) throw new BadRequestException('Say why the document is not accepted');
+    const pending = await this.prisma.userDocument.findUnique({ where: { id } });
+    if (!pending || pending.status !== 'PENDING') throw conflict('INVALID_STATE', 'This document is not waiting for review');
+    if (pending.userId === actor.id) throw ownWork('Your own documents must be reviewed by someone else');
+    const expiry = expiresOn ?? pending.expiresOn;
+    if (approve && pending.type === 'DRIVING_LICENSE') {
+      if (!expiry) throw new BadRequestException('Enter the expiry date shown on the licence');
+      if (expiry <= new Date()) throw new BadRequestException('This licence has expired');
+    }
     const res = await this.prisma.userDocument.updateMany({
-      where: { id, status: 'PENDING' },
-      data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: actor.id, reviewNote: note ?? null },
+      // The conditions are repeated here so the decision is atomic with the checks above.
+      where: { id, status: 'PENDING', userId: { not: actor.id } },
+      data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: actor.id, reviewNote: note ?? null, ...(approve && expiry ? { expiresOn: expiry } : {}) },
     });
     if (res.count === 0) throw conflict('INVALID_STATE', 'This document is not waiting for review');
     const doc = await this.prisma.userDocument.findUniqueOrThrow({ where: { id } });
@@ -337,6 +367,6 @@ export class OperationsService implements OnModuleInit {
       email: true,
     });
     await this.audit.log({ actor, action: approve ? 'document.approved' : 'document.rejected', targetType: 'UserDocument', targetId: id, meta: { userId: doc.userId, type: doc.type } });
-    return { id: doc.id, status: doc.status, reviewNote: doc.reviewNote };
+    return { id: doc.id, status: doc.status, reviewNote: doc.reviewNote, expiresOn: doc.expiresOn };
   }
 }

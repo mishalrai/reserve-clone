@@ -298,7 +298,8 @@ export class BookingsService implements OnModuleInit {
       }
       if (booking.serviceType === 'SELF_DRIVE') {
         const licence = await tx.userDocument.findFirst({
-          where: { userId: user.id, type: 'DRIVING_LICENSE', status: 'APPROVED', OR: [{ expiresOn: null }, { expiresOn: { gt: booking.returnAt ?? booking.pickupAt } }] },
+          // A licence with no recorded expiry does not count: unknown is not the same as valid.
+          where: { userId: user.id, type: 'DRIVING_LICENSE', status: 'APPROVED', expiresOn: { gt: booking.returnAt ?? booking.pickupAt } },
         });
         if (!licence) throw conflict('LICENCE_REQUIRED', 'An approved driving licence is needed for self-drive. Upload yours in your profile.');
       }

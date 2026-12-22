@@ -291,14 +291,34 @@ describe('admin: fleet and operations', () => {
       const id = await paidThenCancelledByStaff();
       await post(admin, `/bookings/${id}/cancel`, { reason: 'Road closed' }).expect(200);
       const refund = await t.prisma.refund.findFirstOrThrow({ where: { bookingId: id } });
-      await post(admin, `/refunds/${refund.id}/decision`, { approve: false }).expect(400);
-      await post(admin, `/refunds/${refund.id}/decision`, { approve: false, note: 'Paid in cash, returned by hand' }).expect(200);
+      const finance = await signInStaff(t, 'FINANCE_MANAGER');
+      await post(finance, `/refunds/${refund.id}/decision`, { approve: false }).expect(400);
+      await post(finance, `/refunds/${refund.id}/decision`, { approve: false, note: 'Paid in cash, returned by hand' }).expect(200);
       const surplus = await t.prisma.refund.create({ data: { bookingId: id, amountPaisa: 5_000, reason: 'Duplicate', surplus: true, requestedById: u.id } });
       expect((await post(admin, `/refunds/${surplus.id}/decision`, { approve: false, note: 'No thanks' }).expect(409)).body.code).toBe('SURPLUS_REFUND');
       await post(admin, `/refunds/${surplus.id}/decision`, { approve: true }).expect(200);
       await post(admin, `/refunds/${surplus.id}/settle`, { reference: 'BANK-777' }).expect(200);
       // Surplus never entered the paid figure, so settling it does not touch the refunded figure.
       expect((await t.prisma.booking.findUniqueOrThrow({ where: { id } })).refundedPaisa).toBe(0);
+    });
+
+    it('nobody approves or settles their own refund, or handles money on their own booking', async () => {
+      const id = await paidThenCancelledByStaff();
+      await post(admin, `/bookings/${id}/cancel`, { reason: 'Road closed' }).expect(200);
+      const refund = await t.prisma.refund.findFirstOrThrow({ where: { bookingId: id } });
+      // The admin who cancelled (and so requested the refund) cannot wave it through.
+      expect((await post(admin, `/refunds/${refund.id}/decision`, { approve: true }).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
+      const finance = await signInStaff(t, 'FINANCE_MANAGER');
+      await post(finance, `/refunds/${refund.id}/decision`, { approve: true }).expect(200);
+      expect((await post(admin, `/refunds/${refund.id}/settle`, { reference: 'BANK-1' }).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
+      await post(finance, `/refunds/${refund.id}/settle`, { reference: 'BANK-1' }).expect(200);
+
+      // A staff member who books for themselves gets no say over that booking's money.
+      const own = await cashBooking(finance, { vehicleId: c.car2.id, pickupAt: ktmAt(9).toISOString() });
+      expect((await t.http.post(`${A}/bookings/${own}/cash`).set(finance.auth).set('Idempotency-Key', key()).send({ amountPaisa: 1000 }).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
+      const ownRefund = await t.prisma.refund.create({ data: { bookingId: own, amountPaisa: 1000, reason: 'Test', requestedById: admin.id } });
+      await post(finance, `/refunds/${ownRefund.id}/decision`, { approve: true }).expect(403);
+      expect((await t.prisma.refund.findUniqueOrThrow({ where: { id: ownRefund.id } })).status).toBe('REQUESTED');
     });
 
     it('payments are listed without secrets and reconciled once', async () => {
@@ -308,8 +328,11 @@ describe('admin: fleet and operations', () => {
       expect(JSON.stringify(list.body)).not.toMatch(/idempotencyKey|"raw"/);
       const support = await signInStaff(t, 'SUPPORT_AGENT');
       await post(support, `/payments/${list.body.items[0].id}/reconcile`).expect(403);
-      await post(admin, `/payments/${list.body.items[0].id}/reconcile`).expect(200);
-      await post(admin, `/payments/${list.body.items[0].id}/reconcile`).expect(409);
+      // The admin recorded this cash, so someone else has to check it.
+      expect((await post(admin, `/payments/${list.body.items[0].id}/reconcile`).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
+      const finance = await signInStaff(t, 'FINANCE_MANAGER');
+      await post(finance, `/payments/${list.body.items[0].id}/reconcile`).expect(200);
+      await post(finance, `/payments/${list.body.items[0].id}/reconcile`).expect(409);
       expect((await t.http.get(`${A}/payments`).query({ reconciled: true }).set(admin.auth).expect(200)).body.total).toBe(1);
       void id;
     });
@@ -331,6 +354,28 @@ describe('admin: fleet and operations', () => {
       await t.http.post(`/api/v1/bookings/${h.body.id}/confirm`).set(u.auth).send({ ...contact, paymentMethod: 'CASH' }).expect(200);
       const note = await t.prisma.notification.findFirstOrThrow({ where: { userId: u.id, type: 'verification' } });
       expect(note.title).toBe('Your document was approved');
+    });
+    it('a licence is never approved without a future expiry date, and staff cannot review their own', async () => {
+      const up = await t.http.post('/api/v1/users/me/documents').set(u.auth).field('type', 'DRIVING_LICENSE').attach('file', PNG, 'licence.png').expect(201);
+      await post(admin, `/documents/${up.body.id}/review`, { approve: true }).expect(400);
+      await post(admin, `/documents/${up.body.id}/review`, { approve: true, expiresOn: '2020-01-01' }).expect(400);
+      const ok = await post(admin, `/documents/${up.body.id}/review`, { approve: true, expiresOn: '2031-06-30' }).expect(200);
+      expect(ok.body.expiresOn).toBe('2031-06-30T00:00:00.000Z');
+      // Other document types have no such requirement.
+      const pass = await t.http.post('/api/v1/users/me/documents').set(u.auth).field('type', 'PASSPORT').attach('file', PNG, 'p.png').expect(201);
+      await post(admin, `/documents/${pass.body.id}/review`, { approve: true }).expect(200);
+
+      const mine = await t.http.post('/api/v1/users/me/documents').set(admin.auth).field('type', 'DRIVING_LICENSE').field('expiresOn', '2031-01-01').attach('file', PNG, 'me.png').expect(201);
+      expect((await post(admin, `/documents/${mine.body.id}/review`, { approve: true }).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
+      const ops = await signInStaff(t, 'OPERATIONS_MANAGER');
+      await post(ops, `/documents/${mine.body.id}/review`, { approve: true }).expect(200);
+    });
+
+    it('an approved licence with no recorded expiry does not unlock self-drive', async () => {
+      await t.prisma.userDocument.create({ data: { userId: u.id, type: 'DRIVING_LICENSE', fileId: 'legacy', status: 'APPROVED' } });
+      const h = await t.http.post('/api/v1/bookings/holds').set(u.auth).set('Idempotency-Key', key())
+        .send({ service: 'SELF_DRIVE', vehicleId: c.selfDrive.id, pickupLocationId: c.ktm.id, pickupAt: ktmAt(3).toISOString(), returnAt: ktmAt(5).toISOString() }).expect(201);
+      expect((await t.http.post(`/api/v1/bookings/${h.body.id}/confirm`).set(u.auth).send({ ...contact, paymentMethod: 'CASH' }).expect(409)).body.code).toBe('LICENCE_REQUIRED');
     });
   });
 });

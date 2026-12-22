@@ -9,7 +9,7 @@ there is no user interface yet.
   booking holds, checkout, promo codes, cancellation; payments against a ConnectIPS simulator; profile, phone verification,
   identity documents and account deletion.
 - Tests: 51 unit and 180 integration tests pass against a real PostgreSQL database.
-- Security: 25 findings recorded so far, 24 fixed with regression tests, 1 accepted as low (SF-11).
+- Security: 29 findings recorded so far, 28 fixed with regression tests, 1 accepted as low (SF-11).
 - Not started: admin API, web app, admin dashboard, end-to-end tests, CI, deployment.
 - Blocked on the owner: payment sandbox credentials, Google client id, email/SMS providers,
   object storage, staging host.

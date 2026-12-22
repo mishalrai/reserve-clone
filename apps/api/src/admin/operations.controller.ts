@@ -42,6 +42,10 @@ class DecisionDto {
   @IsBoolean() approve: boolean;
   @IsOptional() @Transform(trim) @IsString() @Length(3, 300) note?: string;
 }
+class DocumentDecisionDto extends DecisionDto {
+  /** Expiry date as printed on the document; required to approve a driving licence that has none recorded. */
+  @IsOptional() @Type(() => Date) @IsDate() expiresOn?: Date;
+}
 class SettleDto {
   @Transform(trim) @IsString() @Matches(/^[A-Za-z0-9 /_.-]{3,60}$/, { message: 'Reference looks wrong' }) reference: string;
 }
@@ -170,7 +174,7 @@ export class OperationsController {
   @Post('documents/:id/review')
   @HttpCode(200)
   @Permissions('verification.review')
-  review(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: DecisionDto) {
-    return this.ops.reviewDocument(user, id, dto.approve, dto.note);
+  review(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: DocumentDecisionDto) {
+    return this.ops.reviewDocument(user, id, dto.approve, dto.note, dto.expiresOn);
   }
 }

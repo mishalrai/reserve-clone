@@ -224,16 +224,16 @@ export function SearchCard({
       onClick={() => pickChip(id === 'trips' ? 'one-way' : 'package')}
       data-testid={`search-tab-${id}`}
       className={cn(
-        // A picture and a word, with a bar under the chosen one.
-        'group relative inline-flex min-h-12 items-center gap-2.5 rounded-btn px-2 pb-3 pt-1 text-base font-bold transition-colors sm:px-3',
+        // A picture and a word. The bar under the chosen one is drawn once, by the tab list, so it can slide.
+        'group relative inline-flex min-h-12 items-center justify-center gap-2.5 rounded-btn px-2 pb-3 pt-1 text-base font-bold transition-colors duration-300 sm:px-3',
         tab === id ? 'text-ink' : 'text-secondary hover:text-ink',
       )}
     >
-      <span aria-hidden="true" className={cn('flex h-9 w-12 items-center justify-center transition-transform group-hover:scale-110', tab !== id && 'opacity-70 grayscale-[35%]')}>
+      <span aria-hidden="true" className={cn('flex h-9 w-12 items-center justify-center transition-[transform,opacity,filter] duration-300 group-hover:scale-110', tab !== id && 'opacity-70 grayscale-[35%]')}>
         {id === 'trips' ? <VehicleArt className="w-12" /> : <ToursArt />}
       </span>
       {label}
-      <span aria-hidden="true" className={cn('absolute inset-x-1 bottom-0 h-[3px] rounded-btn transition-colors', tab === id ? 'bg-ink' : 'bg-transparent group-hover:bg-line')} />
+      {tab !== id && <span aria-hidden="true" className="absolute inset-x-1 bottom-0 h-[3px] rounded-btn bg-transparent transition-colors group-hover:bg-line" />}
     </button>
   );
 
@@ -249,10 +249,24 @@ export function SearchCard({
   );
 
   return (
-    <form onSubmit={submit} noValidate className={cn('@container relative bg-surface', flat ? 'pt-4 sm:pt-5' : 'rounded-card p-4 shadow-card sm:p-6', floatingButton && 'pb-12 sm:pb-12')} data-testid="search-card" aria-label="Search vehicles">
-      <div role="tablist" aria-label="What are you booking?" className="flex justify-center gap-4 sm:gap-8">
+    <form onSubmit={submit} noValidate className={cn(
+        '@container relative bg-surface',
+        flat ? 'pt-4 sm:pt-5' : 'rounded-card p-4 shadow-card sm:p-6',
+        // Room under the fields for a validation message, clear of the button that hangs off the bottom edge.
+        floatingButton && 'pb-16 sm:pb-16',
+      )} data-testid="search-card" aria-label="Search vehicles">
+      {/* Two equal columns, so the bar under the chosen tab can slide from one to the other. */}
+      <div role="tablist" aria-label="What are you booking?" className="relative mx-auto grid w-fit grid-cols-2 gap-[var(--tab-gap)] [--tab-gap:1rem] sm:[--tab-gap:2rem]">
         {tabBtn('trips', 'Trips')}
         {tabBtn('tours', 'Tours')}
+        <span
+          aria-hidden="true"
+          data-testid="search-tab-indicator"
+          className={cn(
+            'pointer-events-none absolute bottom-0 left-1 h-[3px] w-[calc((100%-var(--tab-gap))/2-0.5rem)] rounded-btn bg-ink transition-transform duration-300 ease-out',
+            tab === 'tours' && 'translate-x-[calc(100%+var(--tab-gap)+0.5rem)]',
+          )}
+        />
       </div>
 
       <div id="search-panel" role="tabpanel" aria-labelledby={`search-tab-${tab}`} className="mt-8 sm:mt-11">

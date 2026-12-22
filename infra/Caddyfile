@@ -67,7 +67,7 @@
 	}
 
 	@outside not remote_ip {$STAGING_ALLOW_CIDRS}
-	@apidocs path /api/docs /api/docs/* /api/docs-json /api/docs-yaml
+	@apidocs path /api/docs*
 	@api path /api/*
 	@pages not path /api/*
 

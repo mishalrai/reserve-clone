@@ -417,10 +417,12 @@ export class AuthService {
           expiresAt: addMinutes(new Date(), RESET_TTL_MIN),
         },
       });
+      // The token travels in the URL fragment, which browsers never send to servers, so it cannot
+      // end up in proxy or access logs or in a Referer header.
       await this.notifications.send(
         'EMAIL',
         email,
-        `Use this link to choose a new password. It works once and expires in ${RESET_TTL_MIN} minutes.\n\n${this.env.WEB_ORIGIN}/reset-password?token=${token}\n\nIf you did not ask for this, ignore this email.`,
+        `Use this link to choose a new password. It works once and expires in ${RESET_TTL_MIN} minutes.\n\n${this.env.WEB_ORIGIN}/reset-password#token=${token}\n\nIf you did not ask for this, ignore this email.`,
         { subject: 'Reset your password', sensitive: true, tx },
       );
     });

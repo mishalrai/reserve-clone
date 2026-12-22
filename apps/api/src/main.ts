@@ -11,7 +11,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bodyParser: true });
   configureApp(app);
 
-  if (env.NODE_ENV !== 'production') {
+  // API documentation is a development aid only; it is not served on staging or production.
+  if (env.NODE_ENV === 'development') {
     const config = new DocumentBuilder().setTitle('Sawari API').setVersion('1').addBearerAuth().build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config));
   }

@@ -25,6 +25,10 @@ Open security finding on the uncommitted website (must be fixed before `apps/web
   are not rejected). Parse it with `new URL(value, base)`, require the same origin, reject
   control characters and backslashes, and return only path + query + hash.
 
+- The reset-password email now puts the token in the URL fragment (`/reset-password#token=…`);
+  the web page must read it from `location.hash`, not the query string.
+- Open: `infra/scripts/verify-restore.sh` runs as the database superuser (SF-35).
+
 Local load numbers from that agent (one laptop, loopback, 26 vehicles; indicative only):
 search p95 7.6 ms at 20 users and 32.8 ms at 100 users, no errors; 25 customers racing for
 one vehicle over 5 rounds gave exactly one success per round.

@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - e2e
+allowBuilds:
+  '@parcel/watcher': false
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  prisma: true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  '@swc/core': true

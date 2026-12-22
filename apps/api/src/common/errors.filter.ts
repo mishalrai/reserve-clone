@@ -1,0 +1,51 @@
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { Response } from 'express';
+
+/** Postgres SQLSTATE for an exclusion-constraint violation (overlapping allocation). */
+const EXCLUSION_VIOLATION = '23P01';
+
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Errors');
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const res = host.switchToHttp().getResponse<Response>();
+
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const body = exception.getResponse();
+      res.status(status).json(typeof body === 'string' ? { statusCode: status, message: body } : body);
+      return;
+    }
+
+    if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      if (exception.code === 'P2002') {
+        res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: 'CONFLICT', message: 'Already exists' });
+        return;
+      }
+      if (exception.code === 'P2025') {
+        res.status(HttpStatus.NOT_FOUND).json({ statusCode: 404, message: 'Not found' });
+        return;
+      }
+      if (exception.code === 'P2003') {
+        res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: 'IN_USE', message: 'Referenced by other records' });
+        return;
+      }
+    }
+
+    if (isExclusionViolation(exception)) {
+      res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: 'UNAVAILABLE', message: 'Vehicle is not available for the selected time' });
+      return;
+    }
+
+    // Never leak internals; the detail goes to the log only.
+    this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ statusCode: 500, message: 'Internal server error' });
+  }
+}
+
+export function isExclusionViolation(e: unknown): boolean {
+  const text = e instanceof Error ? `${(e as any).code ?? ''} ${(e as any).meta?.code ?? ''} ${e.message}` : '';
+  return text.includes(EXCLUSION_VIOLATION) || text.includes('VehicleAllocation_no_overlap');
+}

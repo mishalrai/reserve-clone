@@ -53,6 +53,19 @@ export class AuthController {
     res.clearCookie(REFRESH_COOKIE, { path: COOKIE_PATH });
   }
 
+  /**
+   * A successful sign-in replaces whatever session this browser held before. That earlier
+   * session is ended here, on the server, so it does not linger just because the browser never
+   * managed to deliver its sign-out (offline, closed tab) or because a different person signs in.
+   */
+  private async replaceSession(req: Request, res: Response, tokens: SessionTokens) {
+    const previous = req.cookies?.[REFRESH_COOKIE];
+    if (typeof previous === 'string' && previous && previous !== tokens.refreshToken) {
+      await this.auth.logoutByRefreshToken(previous);
+    }
+    return this.respond(res, tokens);
+  }
+
   /** The refresh token goes in the cookie only; it is never exposed to page scripts. */
   private respond(res: Response, tokens: SessionTokens) {
     this.setCookie(res, tokens.refreshToken);
@@ -80,7 +93,7 @@ export class AuthController {
   @Public()
   @Sensitive()
   async verifyEmail(@Body() dto: VerifyEmailDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.respond(res, await this.auth.verifyEmail(dto.email, dto.code, dto.password, this.client(req)));
+    return this.replaceSession(req, res, await this.auth.verifyEmail(dto.email, dto.code, dto.password, this.client(req)));
   }
 
   @Post('resend-verification')
@@ -97,7 +110,7 @@ export class AuthController {
   @Public()
   @Sensitive()
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.respond(res, await this.auth.login(dto.email, dto.password, this.client(req)));
+    return this.replaceSession(req, res, await this.auth.login(dto.email, dto.password, this.client(req)));
   }
 
   @Post('otp/request')
@@ -114,7 +127,7 @@ export class AuthController {
   @Public()
   @Sensitive()
   async otpVerify(@Body() dto: OtpVerifyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.respond(res, await this.auth.loginWithCode(dto.identifier, dto.code, this.client(req)));
+    return this.replaceSession(req, res, await this.auth.loginWithCode(dto.identifier, dto.code, this.client(req)));
   }
 
   @Post('google')
@@ -122,7 +135,7 @@ export class AuthController {
   @Public()
   @Sensitive()
   async google(@Body() dto: GoogleDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.respond(res, await this.auth.loginWithGoogle(dto.idToken, this.client(req)));
+    return this.replaceSession(req, res, await this.auth.loginWithGoogle(dto.idToken, this.client(req)));
   }
 
   @Post('refresh')

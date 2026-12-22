@@ -6,8 +6,9 @@ Everything described below is committed unless stated. The self-paced `/loop` is
 must be restarted by the owner if unattended running is still wanted.
 
 State:
-- **API**: complete. Last full run 51 unit + 669 integration tests passing (`aa85970`); later
-  commits were small fixes checked against the affected suites only — re-run the full suite first.
+- **API**: complete. Last full run 51 unit + 670 integration tests passing, lint and
+  type-check clean. (Commits `fe8a034` to `07b6244` had one failing test in the user-management
+  suite, caused by the reset-link change and missed because only the auth suite was run.)
 - **Customer website (`apps/web`)**: committed. Built by a parallel agent, which reported
   exercising search → hold → checkout → payment (simulator) → booking → cancel in Chromium
   against the real API, and no horizontal overflow on 16 pages at 390/768/1280 px. Verified
@@ -22,7 +23,7 @@ Not started: admin dashboard UI; Playwright end-to-end, responsive and accessibi
 
 Open items:
 - SF-35: `infra/scripts/verify-restore.sh` runs as the database superuser.
-- SF-37 and SF-38 (web sign-out and cross-tab session fixes) are coded but have only passed lint, typecheck and build. They need browser tests: sign out with the network cut then reload; sign in as a second account in another tab.
+- SF-37, SF-38 and the web half of SF-39 (web sign-out and cross-tab session fixes) are coded but have only passed lint, typecheck and build. They need browser tests: sign out with the network cut then reload; sign in as a second account in another tab.
 - API gaps the website ran into: no public settings endpoint (advance %, hold minutes, lead
   time, support contact are hard-coded or from env in the web app); the booking view lacks
   `tourPackageId`, `hourlyPlanId`, `hotDealId` and the applied promo code; one `sort` parameter

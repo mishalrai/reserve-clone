@@ -37,6 +37,8 @@ const sessionListeners = new Set<(signedIn: boolean) => void>();
 
 /** Whose session the in-memory token belongs to, read from the token itself. */
 let sessionSubject: string | null = null;
+/** Bumped by every explicit sign-in and sign-out; work started under an older value is discarded. */
+let generation = 0;
 
 function subjectOf(token: string | null): string | null {
   try {
@@ -59,9 +61,11 @@ export const hasAccessToken = (): boolean => accessToken !== null;
 
 /** Sets the token after an explicit sign-in (or clears it). */
 export function setAccessToken(token: string | null): void {
+  generation++;
   accessToken = token;
   sessionSubject = subjectOf(token);
   if (token) {
+    if (retryTimer) clearTimeout(retryTimer);
     // A new session has been established on purpose; the old one's cookie has been replaced,
     // so there is no longer a sign-out waiting to be delivered.
     flag.set(false);
@@ -99,16 +103,24 @@ const flag = {
   },
 };
 
-async function postLogout(): Promise<boolean> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(`${BASE}/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
-      if (res.ok) return true;
-    } catch {
-      // try once more
+let logoutInFlight: Promise<boolean> | null = null;
+
+/** One delivery at a time; callers that need to wait for it can await the same promise. */
+function postLogout(): Promise<boolean> {
+  logoutInFlight ??= (async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`${BASE}/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+        if (res.ok) return true;
+      } catch {
+        // try once more
+      }
     }
-  }
-  return false;
+    return false;
+  })().finally(() => {
+    logoutInFlight = null;
+  });
+  return logoutInFlight;
 }
 
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -120,16 +132,22 @@ let retrying = false;
  * session exists (signing in clears the flag), so it cannot end a session the person just started.
  */
 async function retryPendingLogout(delayMs = 5_000): Promise<void> {
-  if (retrying || !flag.get() || accessToken !== null) return;
+  // The flag is the only gate. A new sign-in clears it (and the server ends the old session
+  // itself when the new one is issued), so once someone has signed in again nothing is retried.
+  if (retrying || !flag.get()) return;
   retrying = true;
+  const startedAt = generation;
   try {
-    if (await postLogout()) {
-      if (accessToken === null) flag.set(false);
+    const delivered = await postLogout();
+    if (generation !== startedAt) return; // a sign-in or another sign-out happened meanwhile
+    if (delivered) {
+      flag.set(false);
       return;
     }
   } finally {
     retrying = false;
   }
+  if (!flag.get()) return;
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = setTimeout(() => void retryPendingLogout(Math.min(delayMs * 2, 300_000)), delayMs);
 }
@@ -153,7 +171,12 @@ export type LogoutResult = 'done' | 'pending' | 'not-saved';
  *   state either, so a reload could sign the person back in. They must be told.
  */
 export async function logoutRequest(): Promise<LogoutResult> {
+  generation++;
   const saved = flag.set(true);
+  accessToken = null;
+  sessionSubject = null;
+  // Let any refresh already on the wire finish first, so its new cookie is the one that gets ended.
+  if (refreshing) await refreshing.catch(() => false);
   accessToken = null;
   sessionSubject = null;
   if (await postLogout()) {
@@ -202,6 +225,7 @@ async function doRefresh(): Promise<boolean> {
     sessionSubject = null;
     return false;
   }
+  const startedAt = generation;
   for (let attempt = 0; attempt < 2; attempt++) {
     let res: Response;
     try {
@@ -209,6 +233,8 @@ async function doRefresh(): Promise<boolean> {
     } catch {
       return false;
     }
+    // Someone signed out (or in) while this was on the wire: its token must not be adopted.
+    if (generation !== startedAt || flag.get()) return false;
     if (res.ok) {
       const body = (await parse(res)) as SessionTokens | undefined;
       if (body?.accessToken) {
@@ -295,7 +321,13 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
   // Signing in while an earlier sign-out is still undelivered: deliver it first, while the old
   // cookie is still there to identify the session being ended.
-  if (accessToken === null && SIGN_IN_PATHS.has(path) && flag.get()) await postLogout();
+  // The server ends the previous session itself when it issues a new one, so this is only about
+  // ordering: no retry may be in flight (its response would clear the new cookie).
+  if (SIGN_IN_PATHS.has(path)) {
+    if (retryTimer) clearTimeout(retryTimer);
+    if (logoutInFlight) await logoutInFlight;
+    if (flag.get()) await postLogout();
+  }
   const hadToken = accessToken !== null;
   const actingAs = sessionSubject;
   let res = await send(path, opts);

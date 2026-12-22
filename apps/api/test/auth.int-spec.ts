@@ -477,6 +477,22 @@ describe('auth', () => {
       await t.http.post(`${api}/otp/verify`).send({ identifier: oldPhone, code: stale }).expect(400);
     });
 
+    it('signing in ends the session the browser was carrying, even for a different account', async () => {
+      const first = await signUpCustomer(t);
+      const second = await signUpCustomer(t);
+      // The browser still holds the first account's cookie (its sign-out never reached the server).
+      const login = await t.http.post(`${api}/login`).set('Cookie', first.cookie).send({ email: second.email, password: PASSWORD }).expect(200);
+      await t.http.get(`${api}/me`).set(first.auth).expect(401);
+      await t.http.post(`${api}/refresh`).set('Cookie', first.cookie).expect(401);
+      await t.http.get(`${api}/me`).set('Authorization', `Bearer ${login.body.accessToken}`).expect(200);
+      // A failed sign-in must not end the session already in the browser.
+      const third = await signUpCustomer(t);
+      await t.http.post(`${api}/login`).set('Cookie', third.cookie).send({ email: second.email, password: 'wrong-password-1' }).expect(401);
+      await t.http.get(`${api}/me`).set(third.auth).expect(200);
+      // A forged or unknown cookie is simply ignored.
+      await t.http.post(`${api}/login`).set('Cookie', 'sw_rt=not-a-real-token').send({ email: second.email, password: PASSWORD }).expect(200);
+    });
+
     it('stores one-time content encrypted for real providers and erases it after sending', async () => {
       const { NotificationsService } = await import('../src/notifications/notifications.service');
       const svc = t.app.get(NotificationsService) as any;

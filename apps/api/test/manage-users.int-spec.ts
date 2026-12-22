@@ -276,7 +276,7 @@ describe('user management', () => {
       expect(JSON.stringify(log)).not.toContain(email);
 
       const mail = await lastMessage(t, email);
-      const token = mail.match(/reset-password\?token=([A-Za-z0-9_-]+)/)![1];
+      const token = mail.match(/reset-password#token=([A-Za-z0-9_-]+)/)![1];
       const password = 'copper-lantern-58-meadow';
       await t.http.post(`${API}/auth/password/reset`).send({ token, password }).expect(204);
       const login = await t.http.post(`${API}/auth/login`).send({ email, password }).expect(200);

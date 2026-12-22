@@ -51,13 +51,14 @@ export class UsersService implements OnModuleInit {
     if (!pending) throw invalid();
     const issuedTo = await this.auth.consumeCode('PHONE_VERIFY', phone, code);
     if (issuedTo !== user.id) throw invalid();
-    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { phone: true, email: true } });
+    const { email } = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } });
+    let previous: string | null;
     try {
-      await this.prisma.user.update({ where: { id: user.id }, data: { phone, phoneVerifiedAt: new Date() } });
+      ({ previous } = await this.auth.replacePhone(user, phone));
     } catch {
       throw new ConflictException('This number cannot be used');
     }
-    await this.auth.revokeOtherSessions(user);
+    const before = { phone: previous, email };
     await this.audit.log({ actor: user, action: 'user.phone_changed', targetType: 'User', targetId: user.id, ip, meta: { hadPhone: !!before.phone } });
     const notice = 'A phone number was added to your Sawari account and can now be used to sign in. If this was not you, reset your password and contact support.';
     await this.notifications.send('EMAIL', before.email, notice, { subject: 'Phone number added to your account' });

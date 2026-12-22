@@ -172,8 +172,8 @@ export class AuthController {
   @ApiBearerAuth()
   @Authenticated()
   @Sensitive()
-  async change(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
-    await this.auth.changePassword(user, dto.currentPassword, dto.newPassword);
+  async change(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto, @Req() req: Request) {
+    await this.auth.changePassword(user, { currentPassword: dto.currentPassword, stepUpCode: dto.stepUpCode }, dto.newPassword, this.client(req));
   }
 
   @Post('step-up/request')

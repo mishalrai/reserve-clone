@@ -20,7 +20,7 @@ Phase 3/4 in progress: API. Web app, admin API, admin UI, E2E, CI and deployment
 | Profile, phone verification, identity documents (private storage), account deletion | Implemented, tested | `users.int-spec` |
 | Payments: ConnectIPS client, simulator, verification, late/duplicate handling | Implemented, tested against the simulator only | `connectips.spec`, `payments.int-spec` |
 
-Last full run: **51 unit, 147 integration, all passing**; lint and type-check clean.
+Last full run: **51 unit, 148 integration, all passing**; lint and type-check clean.
 
 ## Not started
 
@@ -40,7 +40,7 @@ None in the last run.
   auto-release. Needs the admin booking endpoints.
 - SF-11 (Low, accepted): the daily cap on wrong one-time-code guesses can be used to pause
   code sign-in for a known address for a day; the emailed reset link stays available.
-- 21 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
+- 23 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
 - Not yet reviewed: search/catalogue, storage.
 
 ## Blocked (needs the owner)

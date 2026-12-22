@@ -48,6 +48,8 @@ export class ResetPasswordDto {
 
 export class ChangePasswordDto {
   @IsOptional() @IsString() @MaxLength(128) currentPassword?: string;
+  /** For accounts with no password yet: a code from /auth/step-up/request. */
+  @IsOptional() @IsString() @Matches(/^\d{6}$/) stepUpCode?: string;
   @IsString() @MinLength(10) @MaxLength(128) newPassword: string;
 }
 

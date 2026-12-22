@@ -264,17 +264,25 @@ describe('auth', () => {
     it('changes password only with the current one, and signs out other sessions', async () => {
       const u = await signUpCustomer(t);
       const other = await t.http.post(`${api}/login`).send({ email: u.email, password: PASSWORD }).expect(200);
-      await t.http.post(`${api}/password/change`).set(u.auth).send({ currentPassword: 'wrong-wrong-wrong', newPassword: 'new-harbour-lantern-42' }).expect(400);
+      await t.http.post(`${api}/password/change`).set(u.auth).send({ currentPassword: 'wrong-wrong-wrong', newPassword: 'new-harbour-lantern-42' }).expect(403);
+      await t.http.post(`${api}/password/change`).set(u.auth).send({ newPassword: 'new-harbour-lantern-42' }).expect(403);
+      await t.http.post(`${api}/password/change`).set(u.auth).send({ currentPassword: PASSWORD, newPassword: 'short' }).expect(400);
       await t.http.post(`${api}/password/change`).set(u.auth).send({ currentPassword: PASSWORD, newPassword: 'new-harbour-lantern-42' }).expect(204);
       await t.http.get(`${api}/me`).set(u.auth).expect(200);
       await t.http.get(`${api}/me`).set('Authorization', `Bearer ${other.body.accessToken}`).expect(401);
     });
 
-    it('lets a Google-only account set a password without a current one', async () => {
+    it('a passwordless account needs an emailed code to set its first password', async () => {
       const email = uniqueEmail('g');
       t.google.tokens.set('s'.repeat(30), { sub: 'sub-9', email, emailVerified: true, name: 'Gita Rai' });
       const res = await t.http.post(`${api}/google`).send({ idToken: 's'.repeat(30) }).expect(200);
-      await t.http.post(`${api}/password/change`).set('Authorization', `Bearer ${res.body.accessToken}`).send({ newPassword: 'new-harbour-lantern-42' }).expect(204);
+      const auth = { Authorization: `Bearer ${res.body.accessToken}` };
+      // A session alone cannot plant a password.
+      await t.http.post(`${api}/password/change`).set(auth).send({ newPassword: 'new-harbour-lantern-42' }).expect(403);
+      await t.http.post(`${api}/password/change`).set(auth).send({ currentPassword: 'anything-at-all-1', newPassword: 'new-harbour-lantern-42' }).expect(403);
+      expect((await t.prisma.user.findUniqueOrThrow({ where: { email } })).passwordHash).toBeNull();
+      await t.http.post(`${api}/step-up/request`).set(auth).expect(202);
+      await t.http.post(`${api}/password/change`).set(auth).send({ stepUpCode: await lastCode(t, email), newPassword: 'new-harbour-lantern-42' }).expect(204);
       await t.http.post(`${api}/login`).send({ email, password: 'new-harbour-lantern-42' }).expect(200);
     });
   });
@@ -448,6 +456,25 @@ describe('auth', () => {
       await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: '000000' }).expect(401);
       await t.prisma.user.update({ where: { id: staff.id }, data: { mfaLockedUntil: past } });
       await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: totp(staff.secret, Date.now() + 30_000) }).expect(204);
+    });
+
+    it('a sign-in code sent to a phone stops working once the number is replaced', async () => {
+      const u = await signUpCustomer(t);
+      const oldPhone = '+9779800000301';
+      const newPhone = '+9779800000302';
+      const me = '/api/v1/users/me';
+      await t.http.post(`${me}/phone`).set(u.auth).send({ phone: oldPhone }).expect(202);
+      await t.http.post(`${me}/phone/verify`).set(u.auth).send({ phone: oldPhone, code: await lastCode(t, oldPhone), password: PASSWORD }).expect(200);
+      // A sign-in code goes out to the old number...
+      await t.http.post(`${api}/otp/request`).send({ identifier: oldPhone }).expect(202);
+      const stale = await lastCode(t, oldPhone);
+      // ...and then the owner replaces the number.
+      await t.http.post(`${me}/phone`).set(u.auth).send({ phone: newPhone }).expect(202);
+      await t.http.post(`${me}/phone/verify`).set(u.auth).send({ phone: newPhone, code: await lastCode(t, newPhone), password: PASSWORD }).expect(200);
+      await t.http.post(`${api}/otp/verify`).send({ identifier: oldPhone, code: stale }).expect(400);
+      // Even a code row that somehow survived is refused, because the number no longer maps to the account.
+      await t.prisma.oneTimeCode.updateMany({ where: { identifier: oldPhone }, data: { consumedAt: null } });
+      await t.http.post(`${api}/otp/verify`).send({ identifier: oldPhone, code: stale }).expect(400);
     });
 
     it('stores one-time content encrypted for real providers and erases it after sending', async () => {

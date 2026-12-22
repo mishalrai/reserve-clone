@@ -213,8 +213,12 @@ export class AuthService {
 
   async loginWithCode(identifier: string, code: string, client: ClientInfo): Promise<SessionTokens> {
     const userId = await this.consumeCode('LOGIN', identifier, code);
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (user.status !== 'ACTIVE') throw new UnauthorizedException();
+    // The address or number must still belong to the account the code was issued for: a code
+    // sent to a phone that has since been replaced or moved must not open anything.
+    const user = await this.findByIdentifier(identifier);
+    if (!user || user.id !== userId || user.status !== 'ACTIVE') {
+      throw new BadRequestException({ statusCode: 400, code: 'INVALID_CODE', message: 'The code is incorrect or has expired' });
+    }
     // Receiving the code at the email address proves ownership of it. Whoever set a password on
     // this account before that proof may not be the owner, so the password and sessions go.
     if (!PHONE_RE.test(identifier) && !user.emailVerifiedAt) {
@@ -444,18 +448,19 @@ export class AuthService {
     });
   }
 
-  async changePassword(auth: AuthUser, currentPassword: string | undefined, newPassword: string): Promise<void> {
+  /**
+   * Changes the password, or sets the first one. Either way it needs fresh proof: the current
+   * password, or for an account that has none, a code just emailed to it. Without that, a
+   * stolen session could plant a password and use it to pass every later confirmation.
+   */
+  async changePassword(auth: AuthUser, proof: { currentPassword?: string; stepUpCode?: string }, newPassword: string, client: ClientInfo = {}): Promise<void> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.id } });
-    if (user.passwordHash) {
-      if (!currentPassword || !(await verifyPassword(user.passwordHash, currentPassword))) {
-        throw new BadRequestException('Current password is incorrect');
-      }
-    }
     const problem = passwordProblem(newPassword, [user.email.split('@')[0], ...user.fullName.split(/\s+/)]);
     if (problem) throw new BadRequestException(problem);
+    await this.assertStepUp(auth, { password: proof.currentPassword, code: proof.stepUpCode }, client);
     await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(newPassword) } });
     await this.revokeAllSessions(user.id, auth.sessionId);
-    await this.audit.log({ actor: auth, action: 'auth.password_changed', targetType: 'User', targetId: user.id });
+    await this.audit.log({ actor: auth, action: 'auth.password_changed', targetType: 'User', targetId: user.id, ip: client.ip });
   }
 
   // ───────────── second factor (staff) ─────────────
@@ -570,6 +575,22 @@ export class AuthService {
       throw refuse();
     }
     if (issuedTo !== user.id) throw refuse();
+  }
+
+  /**
+   * Replaces the account's sign-in phone in one step: the new number is set, sign-in codes
+   * still outstanding for the old number are cancelled, and every other session is ended.
+   */
+  async replacePhone(auth: AuthUser, phone: string): Promise<{ previous: string | null }> {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.user.findUniqueOrThrow({ where: { id: auth.id }, select: { phone: true } });
+      await tx.user.update({ where: { id: auth.id }, data: { phone, phoneVerifiedAt: new Date() } });
+      if (before.phone && before.phone !== phone) {
+        await tx.oneTimeCode.updateMany({ where: { identifier: before.phone, consumedAt: null }, data: { consumedAt: new Date() } });
+      }
+      await tx.session.updateMany({ where: { userId: auth.id, revokedAt: null, id: { not: auth.sessionId } }, data: { revokedAt: new Date() } });
+      return { previous: before.phone };
+    });
   }
 
   /** Ends every other session of the account, keeping the one in use. */

@@ -31,7 +31,15 @@ export function redactSecrets(value: unknown, depth = 0): unknown {
   return out;
 }
 
-/** The path as requested, with the value of any sensitive-looking query parameter removed. */
+/**
+ * Query parameters whose values are safe to keep in logs: paging, sorting, enumerations, dates
+ * and record ids. Everything else (free-text search, emails, phone numbers, tokens, anything
+ * not listed) is logged by name only, because search boxes are where personal data ends up.
+ */
+const LOGGABLE_QUERY = new Set(['page', 'pageSize', 'limit', 'sort', 'status', 'service', 'type', 'method', 'format', 'engine', 'from', 'to', 'date', 'pickupAt', 'returnAt', 'reconciled', 'unread', 'includeCancelled', 'popular', 'approve']);
+const isLoggableQuery = (name: string): boolean => !isSensitiveName(name) && (LOGGABLE_QUERY.has(name) || /Id$/.test(name) || name === 'exclude');
+
+/** The path as requested; query values are kept only for parameters known to be harmless. */
 export function redactUrl(url: string): string {
   const q = url.indexOf('?');
   if (q < 0) return url;
@@ -47,10 +55,15 @@ export function redactUrl(url: string): string {
       } catch {
         // Not valid percent-encoding: judge the raw name.
       }
-      return eq >= 0 && isSensitiveName(decoded) ? `${name}=${REDACTED}` : pair;
+      return eq >= 0 && !isLoggableQuery(decoded) ? `${name}=${REDACTED}` : pair;
     })
     .join('&');
   return `${url.slice(0, q)}?${query}`;
+}
+
+/** A URL from a header (Referer, Location) with its query string and fragment removed. */
+export function stripQuery(value: unknown): unknown {
+  return typeof value === 'string' ? value.replace(/[?#].*$/, '') : value;
 }
 
 const INBOUND_ID = /^[A-Za-z0-9._:-]{8,64}$/;
@@ -87,7 +100,11 @@ const RESPONSE_HEADERS = ['content-type', 'content-length', 'location', 'cache-c
 function pickHeaders(headers: Record<string, unknown> | undefined, keep: string[], credentials: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!headers) return out;
-  for (const name of keep) if (headers[name] !== undefined) out[name] = redactSecrets(headers[name]);
+  for (const name of keep) {
+    if (headers[name] === undefined) continue;
+    // These two carry whole URLs, whose query strings can hold anything the page or redirect did.
+    out[name] = name === 'referer' || name === 'location' ? stripQuery(headers[name]) : redactSecrets(headers[name]);
+  }
   for (const name of credentials) if (headers[name] !== undefined) out[name] = REDACTED;
   return out;
 }

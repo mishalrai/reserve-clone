@@ -2,7 +2,7 @@ import { createServer, IncomingMessage } from 'http';
 import { pinoHttp } from 'pino-http';
 import request from 'supertest';
 import { loadEnv } from '../config/env';
-import { defaultLogLevel, isSensitiveName, loggerParams, redactSecrets, redactUrl, requestIdFor } from './logging';
+import { defaultLogLevel, isSensitiveName, loggerParams, redactSecrets, redactUrl, requestIdFor, stripQuery } from './logging';
 
 const BASE = { DATABASE_URL: 'postgresql://x@localhost/x', JWT_ACCESS_SECRET: 'a'.repeat(40), DATA_ENCRYPTION_KEY: 'b'.repeat(40) };
 
@@ -86,7 +86,12 @@ describe('logging', () => {
     for (const name of ['email', 'fullName', 'pickupAt', 'vehicleId', 'user-agent', 'x-request-id', 'idempotency-key', 'page']) expect(isSensitiveName(name)).toBe(false);
     expect(redactSecrets({ a: { b: { c: { d: { e: { f: { g: 1 } } } } } } })).toEqual({ a: { b: { c: { d: { e: { f: '[nested]' } } } } } });
     expect(redactSecrets(Buffer.from('abc'))).toBe('[3 bytes]');
-    expect(redactUrl('/a?x=1&token=abc&access%5Ftoken=def&flag')).toBe('/a?x=1&token=[redacted]&access%5Ftoken=[redacted]&flag');
+    expect(redactUrl('/a?page=2&token=abc&access%5Ftoken=def&flag')).toBe('/a?page=2&token=[redacted]&access%5Ftoken=[redacted]&flag');
+    // Only parameters known to be harmless keep their values: a search box can hold a name, email or phone.
+    expect(redactUrl('/admin/bookings?search=sita%40example.test&status=CONFIRMED&pageSize=20')).toBe('/admin/bookings?search=[redacted]&status=CONFIRMED&pageSize=20');
+    expect(redactUrl('/x?email=a%40b.c&phone=%2B9779800000000&pickupLocationId=abc&anything=else')).toBe('/x?email=[redacted]&phone=[redacted]&pickupLocationId=abc&anything=[redacted]');
+    expect(stripQuery('https://site.test/reset?email=a%40b.c#token=xyz')).toBe('https://site.test/reset');
+    expect(stripQuery(undefined)).toBeUndefined();
     expect(redactUrl('/plain')).toBe('/plain');
   });
 

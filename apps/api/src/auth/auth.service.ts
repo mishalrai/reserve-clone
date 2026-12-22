@@ -289,6 +289,8 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + this.env.REFRESH_TOKEN_TTL_DAYS * DAY);
     const session = await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
+      // The account is in use: an invitation still lying in a mailbox is no longer needed and must not work.
+      await tx.oneTimeCode.updateMany({ where: { purpose: 'STAFF_INVITE', userId: user.id, consumedAt: null }, data: { consumedAt: new Date() } });
       const s = await tx.session.create({
         data: {
           userId: user.id,
@@ -486,8 +488,8 @@ export class AuthService {
 
   /**
    * Accepts a staff invitation by choosing a password. Following the emailed link proves the
-   * address, so it is marked verified. Nothing else changes: no session is started or ended, and
-   * the second factor is enrolled at first sign-in as for any member of staff.
+   * address, so it is marked verified. No session is started; any that somehow existed are ended.
+   * The second factor is enrolled at first sign-in as for any member of staff.
    */
   async acceptStaffInvite(token: string, password: string, client: ClientInfo = {}): Promise<void> {
     const invalid = () => new BadRequestException({ statusCode: 400, code: 'INVITE_INVALID', message: 'This invitation is invalid or has expired' });
@@ -497,7 +499,9 @@ export class AuthService {
     if (!row?.userId) throw invalid();
     const user = await this.prisma.user.findUnique({ where: { id: row.userId } });
     // An invitation is only good for the account it was sent to, while that account is active staff.
-    if (!user || user.status !== 'ACTIVE' || !isStaff(user.role) || user.email !== row.identifier) throw invalid();
+    // It is also only good until the account is first set up: once the address has been verified
+    // (by accepting, or by any other route) a leftover invitation must not be able to set a password.
+    if (!user || user.status !== 'ACTIVE' || !isStaff(user.role) || user.email !== row.identifier || user.emailVerifiedAt) throw invalid();
     const problem = passwordProblem(password, [user.email.split('@')[0], ...user.fullName.split(/\s+/)]);
     if (problem) throw new BadRequestException(problem);
     const passwordHash = await hashPassword(password);
@@ -507,10 +511,13 @@ export class AuthService {
       if (claimed.count === 0) throw invalid();
       // Re-checked in the same statement that writes: the account may have been suspended or demoted a moment ago.
       const updated = await tx.user.updateMany({
-        where: { id: user.id, status: 'ACTIVE', role: user.role },
-        data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: user.emailVerifiedAt ?? now },
+        where: { id: user.id, status: 'ACTIVE', role: user.role, emailVerifiedAt: null },
+        data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: now },
       });
       if (updated.count === 0) throw invalid();
+      // Any other outstanding invitation for the account is spent, and nothing signed in before now survives.
+      await tx.oneTimeCode.updateMany({ where: { purpose: 'STAFF_INVITE', userId: user.id, consumedAt: null }, data: { consumedAt: now } });
+      await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } });
       await this.audit.log({ actor: user, action: 'auth.invite_accepted', targetType: 'User', targetId: user.id, ip: client.ip }, tx);
     });
   }
@@ -526,6 +533,7 @@ export class AuthService {
     if (problem) throw new BadRequestException(problem);
     await this.assertStepUp(auth, { password: proof.currentPassword, code: proof.stepUpCode }, client);
     await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(newPassword) } });
+    await this.prisma.oneTimeCode.updateMany({ where: { purpose: 'STAFF_INVITE', userId: user.id, consumedAt: null }, data: { consumedAt: new Date() } });
     await this.revokeAllSessions(user.id, auth.sessionId);
     await this.audit.log({ actor: auth, action: 'auth.password_changed', targetType: 'User', targetId: user.id, ip: client.ip });
   }

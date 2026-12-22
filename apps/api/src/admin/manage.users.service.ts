@@ -110,8 +110,15 @@ export class ManageUsersService {
     if (others === 0) throw conflict('LAST_SUPER_ADMIN', 'The last super admin cannot be demoted or suspended');
   }
 
-  private static revokeSessions(tx: Tx, userId: string) {
-    return tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  /**
+   * Ends every session of an account whose standing has just changed (suspended, role changed,
+   * second factor reset) and cancels any invitation still outstanding for it, so a link sent
+   * under the old standing cannot be used under the new one.
+   */
+  private static async revokeSessions(tx: Tx, userId: string) {
+    const now = new Date();
+    await tx.oneTimeCode.updateMany({ where: { purpose: 'STAFF_INVITE', userId, consumedAt: null }, data: { consumedAt: now } });
+    return tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
   }
 
   private async result(tx: Tx, id: string) {

@@ -35,11 +35,86 @@ let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 const sessionListeners = new Set<(signedIn: boolean) => void>();
 
+/** Whose session the in-memory token belongs to, read from the token itself. */
+let sessionSubject: string | null = null;
+
+function subjectOf(token: string | null): string | null {
+  try {
+    const payload = token?.split('.')[1];
+    if (!payload) return null;
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: unknown };
+    return typeof json.sub === 'string' ? json.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+// Other tabs are told when this one signs in or out, so none of them keeps showing — or
+// acting for — an account that is no longer the one signed in. They simply reload.
+const channel = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('sawari-session') : null;
+if (channel) channel.onmessage = () => window.location.reload();
+const announce = (): void => channel?.postMessage('changed');
+
 export const hasAccessToken = (): boolean => accessToken !== null;
 
+/** Sets the token after an explicit sign-in (or clears it). */
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+  sessionSubject = subjectOf(token);
+  if (token) announce();
 }
+
+// ───────────── sign-out that cannot be silently undone ─────────────
+// If the server could not be told to end the session, the refresh cookie is still good. A flag
+// (not a secret) remembers that, and no refresh is attempted until the sign-out has gone through,
+// so reloading the page can never quietly sign the person back in.
+
+const LOGOUT_PENDING = 'sawari.logoutPending';
+const flag = {
+  get: (): boolean => {
+    try {
+      return window.localStorage.getItem(LOGOUT_PENDING) === '1';
+    } catch {
+      return false;
+    }
+  },
+  set: (on: boolean): void => {
+    try {
+      if (on) window.localStorage.setItem(LOGOUT_PENDING, '1');
+      else window.localStorage.removeItem(LOGOUT_PENDING);
+    } catch {
+      // Storage unavailable (private mode): the in-memory token is cleared regardless.
+    }
+  },
+};
+
+async function postLogout(): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`${BASE}/auth/logout`, { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+      if (res.ok) return true;
+    } catch {
+      // try once more
+    }
+  }
+  return false;
+}
+
+/**
+ * Ends the session on the server. Returns false when the server could not be reached; the
+ * page is signed out either way, and the sign-out is completed before any later refresh.
+ */
+export async function logoutRequest(): Promise<boolean> {
+  flag.set(true);
+  accessToken = null;
+  sessionSubject = null;
+  const done = await postLogout();
+  if (done) flag.set(false);
+  announce();
+  return done;
+}
+
+export const logoutPending = (): boolean => typeof window !== 'undefined' && flag.get();
 
 /** Called when the session ends underneath the page (refresh refused). */
 export function onSessionChange(fn: (signedIn: boolean) => void): () => void {
@@ -67,6 +142,13 @@ function toError(status: number, body: unknown): ApiError {
 }
 
 async function doRefresh(): Promise<boolean> {
+  if (flag.get()) {
+    // An earlier sign-out never reached the server. Finish it; until it has, stay signed out.
+    if (await postLogout()) flag.set(false);
+    accessToken = null;
+    sessionSubject = null;
+    return false;
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
     let res: Response;
     try {
@@ -78,6 +160,7 @@ async function doRefresh(): Promise<boolean> {
       const body = (await parse(res)) as SessionTokens | undefined;
       if (body?.accessToken) {
         accessToken = body.accessToken;
+        sessionSubject = subjectOf(body.accessToken);
         return true;
       }
       return false;
@@ -88,7 +171,10 @@ async function doRefresh(): Promise<boolean> {
       await sleep(400);
       continue;
     }
-    if (res.status === 401) accessToken = null;
+    if (res.status === 401) {
+      accessToken = null;
+      sessionSubject = null;
+    }
     return false;
   }
   return false;
@@ -153,9 +239,16 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
  */
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
   const hadToken = accessToken !== null;
+  const actingAs = sessionSubject;
   let res = await send(path, opts);
   if (res.status === 401 && hadToken) {
     if (await refreshSession()) {
+      if (actingAs && sessionSubject !== actingAs) {
+        // The cookie now belongs to a different account (someone signed in from another tab).
+        // The request was made for the previous one and must not be replayed as the new one.
+        if (typeof window !== 'undefined') window.location.reload();
+        throw new ApiError(401, 'Your session changed. Please try again.', 'SESSION_CHANGED');
+      }
       res = await send(path, opts);
     } else {
       accessToken = null;
@@ -170,8 +263,12 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
 /** Fetches a private file (an uploaded document) with the session and returns it as a blob. */
 export async function fetchFile(url: string): Promise<Blob> {
   const get = () => fetch(url, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {}, credentials: 'same-origin', cache: 'no-store' });
+  const actingAs = sessionSubject;
   let res = await get();
-  if ((res.status === 401 || res.status === 404) && (await refreshSession())) res = await get();
+  if ((res.status === 401 || res.status === 404) && (await refreshSession())) {
+    if (actingAs && sessionSubject !== actingAs) throw new ApiError(401, 'Your session changed. Please try again.', 'SESSION_CHANGED');
+    res = await get();
+  }
   if (!res.ok) throw new ApiError(res.status, 'File not available');
   return res.blob();
 }

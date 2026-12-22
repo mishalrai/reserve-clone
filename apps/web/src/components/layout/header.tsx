@@ -51,7 +51,7 @@ export function Header() {
       await signOut();
       toast('You are signed out.', 'success');
     } catch {
-      toast('You are signed out on this device.', 'info');
+      toast('We could not reach the server to finish signing you out. This page is signed out, and we will finish as soon as you are back online. If this is a shared device, check your connection and reload before leaving.', 'error');
     }
     if (pathname.startsWith('/checkout')) router.push('/');
   };

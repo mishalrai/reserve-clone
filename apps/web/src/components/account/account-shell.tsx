@@ -34,10 +34,10 @@ export function AccountShell({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       await signOut();
+      toast('You are signed out.', 'success');
     } catch {
-      // The local session is cleared either way.
+      toast('We could not reach the server to finish signing you out. This page is signed out, and we will finish as soon as you are back online. If this is a shared device, check your connection and reload before leaving.', 'error');
     }
-    toast('You are signed out.', 'success');
   };
 
   return (

@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, onSessionChange, refreshSession, setAccessToken } from '@/lib/api';
+import { api, onSessionChange, refreshSession, setAccessToken, logoutRequest } from '@/lib/api';
 import type { Me, NotificationList, SessionTokens } from '@/lib/types';
 import { AuthDialog } from './auth-dialog';
 import type { AuthMode } from './auth-forms';
@@ -108,12 +108,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'anon', user: null });
   }, []);
 
+  /** Rejects when the server could not be told; the page is signed out either way. */
   const signOut = useCallback(async () => {
-    try {
-      await api('/auth/logout', { method: 'POST' });
-    } finally {
-      forget();
-    }
+    const ended = await logoutRequest();
+    forget();
+    if (!ended) throw new Error('logout-pending');
   }, [forget]);
 
   const openAuth = useCallback((mode: AuthMode = 'signin', then?: () => void) => {

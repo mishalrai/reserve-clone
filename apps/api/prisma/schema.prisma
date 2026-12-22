@@ -89,6 +89,7 @@ enum CodePurpose {
   PHONE_VERIFY
   LOGIN
   PASSWORD_RESET
+  STEP_UP
 }
 
 model OneTimeCode {

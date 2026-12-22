@@ -176,6 +176,16 @@ export class AuthController {
     await this.auth.changePassword(user, dto.currentPassword, dto.newPassword);
   }
 
+  @Post('step-up/request')
+  @HttpCode(202)
+  @ApiBearerAuth()
+  @Authenticated()
+  @Sensitive()
+  async stepUp(@CurrentUser() user: AuthUser) {
+    await this.auth.requestStepUp(user);
+    return ACCEPTED;
+  }
+
   @Get('me')
   @ApiBearerAuth()
   @Authenticated({ allowWithoutMfa: true })

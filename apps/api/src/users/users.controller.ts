@@ -1,12 +1,13 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { ClientIp } from '../common/decorators';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { UserDocumentType } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsEnum, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsBoolean, IsDate, IsEnum, IsOptional, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
 import { memoryStorage } from 'multer';
-import { PHONE_RE } from '../auth/dto';
+import { PHONE_RE, StepUpDto } from '../auth/dto';
 import { Authenticated, AuthUser, CurrentUser } from '../common/decorators';
 import { MAX_UPLOAD_BYTES } from '../storage/storage.service';
 import { UsersService } from './users.service';
@@ -24,7 +25,11 @@ class PhoneDto {
 }
 
 class PhoneVerifyDto extends PhoneDto {
+  /** The code texted to the new number. */
   @IsString() @Matches(/^\d{6}$/) code: string;
+  /** Confirmation that it is the account holder: the password, or an emailed step-up code. */
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(128) password?: string;
+  @IsOptional() @IsString() @Matches(/^\d{6}$/) stepUpCode?: string;
 }
 
 class DocumentDto {
@@ -61,8 +66,8 @@ export class UsersController {
   @HttpCode(200)
   @Authenticated()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  phoneVerify(@CurrentUser() user: AuthUser, @Body() dto: PhoneVerifyDto) {
-    return this.users.confirmPhone(user, dto.phone, dto.code);
+  phoneVerify(@CurrentUser() user: AuthUser, @Body() dto: PhoneVerifyDto, @ClientIp() ip?: string) {
+    return this.users.confirmPhone(user, dto.phone, dto.code, { password: dto.password, stepUpCode: dto.stepUpCode }, ip);
   }
 
   @Get('documents')
@@ -88,10 +93,12 @@ export class UsersController {
     await this.users.removeDocument(user, id);
   }
 
-  @Delete()
+  /** Irreversible, so the request must carry the password or an emailed step-up code. */
+  @Post('delete')
   @HttpCode(204)
   @Authenticated()
-  async remove(@CurrentUser() user: AuthUser) {
-    await this.users.deleteAccount(user);
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async remove(@CurrentUser() user: AuthUser, @Body() dto: StepUpDto, @ClientIp() ip?: string) {
+    await this.users.deleteAccount(user, dto, ip);
   }
 }

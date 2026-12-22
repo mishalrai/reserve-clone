@@ -55,3 +55,9 @@ export class MfaCodeDto {
   /** Six-digit authenticator code, or a recovery code. */
   @Transform(trim) @IsString() @Length(6, 32) code: string;
 }
+
+/** Proof for step-up confirmation: the account password, or a code from /auth/step-up/request. */
+export class StepUpDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(128) password?: string;
+  @IsOptional() @IsString() @Matches(/^\d{6}$/) code?: string;
+}

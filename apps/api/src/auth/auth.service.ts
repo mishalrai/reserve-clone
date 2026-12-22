@@ -531,6 +531,52 @@ export class AuthService {
     if (usedRecovery) await this.audit.log({ actor: auth, action: 'auth.mfa_recovery_used', targetType: 'User', targetId: user.id, ip: client.ip });
   }
 
+  // ───────────── step-up confirmation ─────────────
+
+  /** Emails a confirmation code to an account that has no password to confirm with. */
+  async requestStepUp(auth: AuthUser): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.id } });
+    await this.sendCode('STEP_UP', user.email, user.id);
+  }
+
+  /**
+   * Fresh proof that the person at the keyboard is the account holder, demanded before
+   * irreversible or credential-changing actions. A stolen session token alone is not enough:
+   * accounts with a password must give it; accounts without one must give a code just sent to
+   * their email. Wrong passwords count towards the normal sign-in lock.
+   */
+  async assertStepUp(auth: AuthUser, proof: { password?: string; code?: string }, client: ClientInfo): Promise<void> {
+    const refuse = () => new ForbiddenException({ statusCode: 403, code: 'STEP_UP_REQUIRED', message: 'Confirm it is you to continue' });
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.id } });
+    if (user.passwordHash) {
+      if (!proof.password) throw refuse();
+      const attempt = await this.reserveAttempt(user.id, 'password');
+      if (attempt === null) {
+        await burnPasswordCheck(proof.password);
+        throw refuse();
+      }
+      if (!(await verifyPassword(user.passwordHash, proof.password))) {
+        await this.afterFailure(user, attempt, 'password', client);
+        throw refuse();
+      }
+      await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
+      return;
+    }
+    if (!proof.code) throw refuse();
+    let issuedTo: string;
+    try {
+      issuedTo = await this.consumeCode('STEP_UP', user.email, proof.code);
+    } catch {
+      throw refuse();
+    }
+    if (issuedTo !== user.id) throw refuse();
+  }
+
+  /** Ends every other session of the account, keeping the one in use. */
+  revokeOtherSessions(auth: AuthUser): Promise<void> {
+    return this.revokeAllSessions(auth.id, auth.sessionId);
+  }
+
   // ───────────── profile ─────────────
 
   async me(auth: AuthUser) {

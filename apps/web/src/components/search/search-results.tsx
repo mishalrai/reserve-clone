@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useOptimistic, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Icon } from '@/components/ui/icons';
@@ -26,6 +26,13 @@ const tripLineOf = (s: SearchSummary): string => {
   return `${SERVICE_LABEL[s.service]}: ${s.pickup.name}`;
 };
 const whenLineOf = (s: SearchSummary): string => `${formatDateTime(s.pickupAt)}${s.returnAt ? ` – ${formatDateTime(s.returnAt)}` : ''}`;
+
+/** Whether a link's query string and a query string say the same thing, whatever the order. */
+function sameQuery(href: string, qs: string): boolean {
+  const sorted = (q: string) => [...new URLSearchParams(q).entries()].map(([k, v]) => `${k}=${v}`).sort().join('&');
+  const i = href.indexOf('?');
+  return sorted(i < 0 ? '' : href.slice(i + 1)) === sorted(qs);
+}
 
 export function SearchResults() {
   const router = useRouter();
@@ -56,11 +63,21 @@ export function SearchResults() {
   // Filter controls respond at once; the URL (and with it the results) follows.
   const [, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic({ engine: state?.engine ?? [], sort: state?.sort ?? 'price_asc' });
+  // The URL only catches up once a navigation finishes. Changes made in quick succession are
+  // therefore built on the last state that was asked for, not on the (possibly stale) URL,
+  // so a second change cannot silently drop the first.
+  const requested = useRef<SearchState | null>(null);
+  useEffect(() => {
+    const want = requested.current;
+    if (want && sameQuery(searchHref(want), qs)) requested.current = null;
+  }, [qs]);
   const update = (patch: Partial<SearchState>) => {
     if (!state) return;
+    const next = { ...(requested.current ?? state), page: 1, ...patch };
+    requested.current = next;
     startTransition(() => {
       setShown((current) => ({ engine: patch.engine ?? current.engine, sort: patch.sort ?? current.sort }));
-      router.replace(searchHref({ ...state, page: 1, ...patch }), { scroll: false });
+      router.replace(searchHref(next), { scroll: false });
     });
   };
 

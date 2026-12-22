@@ -16,7 +16,6 @@ const SLOT = 50;
  * have been used. First seen as an intermittent failure of the mobile filter-drawer test.
  */
 test('two filter changes made in quick succession are both kept', async ({ page }, testInfo) => {
-  test.fail(true, 'Application bug: the second filter change overwrites the first while its navigation is still in flight');
   await page.goto(searchUrl(await oneWay('Kathmandu', 'Pokhara', pickupFor(testInfo, SLOT))));
   const filters = page.getByTestId('desktop-filters');
   await expect(page.getByTestId('vehicle-card').first()).toBeVisible();

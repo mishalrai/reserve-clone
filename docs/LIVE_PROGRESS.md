@@ -1,43 +1,46 @@
 # Live Progress
 
-## Resume here (updated 2026-12-22, end of session 1)
+## Resume here (updated 2026-12-22)
 
-Everything described below is committed unless stated. The self-paced `/loop` is stopped and
-must be restarted by the owner if unattended running is still wanted.
+Everything below is committed. The self-paced `/loop` may or may not be running; restart it
+if unattended work is wanted.
 
-State:
-- **API**: complete. Last full run 75 unit + 705 integration tests passing; lint and type-check
+Last verified state:
+- **API** (`apps/api`): complete. 75 unit + 706 integration tests pass; lint and type-check
   clean; `pnpm audit --prod --audit-level high` passes (one moderate advisory left, mitigated: SF-40).
-- **Customer website (`apps/web`)**: committed. Built by a parallel agent, which reported
-  exercising search → hold → checkout → payment (simulator) → booking → cancel in Chromium
-  against the real API, and no horizontal overflow on 16 pages at 390/768/1280 px. Verified
-  here: lint, typecheck and build pass. It has **no automated tests of its own yet**.
-- **Infrastructure**: committed; restore drill passed locally; no Docker image ever built or run.
-- **CI workflows (`.github/`)**: **uncommitted on purpose** — never executed, and
-  `pnpm audit --prod --audit-level high` fails on two transitive advisories (`effect`,
-  `deepmerge-ts`, via Prisma's config package). Fix with overrides or a Prisma upgrade, then commit.
+- **Customer website** (`apps/web`): complete for the observed reference flows. Lint, typecheck,
+  build pass.
+- **Admin dashboard** (`apps/web/src/app/admin`): built by a parallel agent, which reported
+  exercising every section in headless Chromium against the real API (sign-in with second
+  factor, role-based navigation, booking lifecycle, two-person refund, fleet, reports with
+  CSV, verification, settings, invitations) and no horizontal overflow on 27 pages at
+  390/768/1280 px. Verified here: lint, typecheck, build. **It has no committed automated
+  tests yet.**
+- **Customer end-to-end suite** (`e2e/`): 86 tests pass on Chromium plus the three viewport
+  projects against a production build of the website (run here after the last website fixes).
+  WebKit passed the main journey in dev mode in the agent's run. **Firefox does not launch on
+  this machine**, so it has never run. No expected-failure markers remain.
+- **Infrastructure**: restore drill passes locally as a non-superuser role; no Docker image has
+  ever been built or run (daemon unavailable).
+- **CI workflows**: committed. Linted with actionlint and every command run locally in order,
+  but **never executed on GitHub** — check the first run.
 
-Not started: admin dashboard UI; Playwright end-to-end, responsive and accessibility suites
-(`e2e/`); staging deployment.
-
-Open items:
-- SF-37, SF-38 and the web half of SF-39 (web sign-out and cross-tab session fixes) are coded but have only passed lint, typecheck and build. They need browser tests: sign out with the network cut then reload; sign in as a second account in another tab.
-- The API now has `GET /settings/public`, `GET /locations/:id`, and `tourPackageId`, `hourlyPlanId`,
-  `hotDealId`, `promoCode` on the booking view, but **the website does not use them yet** (it still
-  hard-codes advance %, lead time and support contact). Remaining API gaps: one `sort` parameter only;
-  the FAQ page reads only the first 20 FAQs.
-- Staff invitations: the API sends `WEB_ORIGIN/admin/accept-invite#token=…` and accepts at
-  `POST /auth/invite/accept {token, password}`; the web accept page has to exist in the admin UI.
-- Website paths written but not exercised: Google sign-in, phone-code sign-in, emailed
-  step-up code, the refresh-race retry, result pagination, real vehicle photos.
-- The S3 storage driver is implemented and unit-tested with the SDK mocked; it has never been run
-  against a real bucket. With local storage, uploads are not covered by the database backup.
-- The audit-log trigger does not stop the table owner or a superuser (SF-42).
-- The dev database holds leftovers from manual testing (a test customer, a closed account).
-
-First steps on resume: `git status`; re-run the API checks (`pnpm test`, `pnpm test:int`,
-eslint, tsc in `apps/api`) and the web gates (`pnpm --filter @sawari/web lint typecheck build`);
-then take the next task below.
+Not done:
+- Playwright tests for the admin dashboard (the agent's `data-testid` list is in the admin
+  components; journeys needed: sign-in with second factor, add vehicle, pricing, availability
+  block, booking approve → driver → cash → complete, payment review, report CSV).
+- The customer website still hard-codes advance %, lead time and support contact instead of
+  reading `GET /settings/public`; it does not use `GET /locations/:id` or the new booking fields.
+- API gaps found by the admin UI: no admin endpoint to list or review *vehicle* documents
+  although the dashboard counts them; optional fields (supplier phone/email, driver supplier
+  and licence expiry) cannot be cleared once set; `GET /admin/drivers` needs `drivers.manage`,
+  which a bookings-only role would lack; duplicate route returns a generic message.
+- S3 driver never run against a real bucket. Audit-log trigger does not bind the table owner.
+- Docker images, staging deployment, staging smoke tests: need Docker and a host from the owner.
+- IMPLEMENTATION_BACKLOG.md has not been updated row by row; TEST_REPORT.md, SECURITY_REPORT.md
+  and the release report are not written.
+- The dev database (`sawari_dev`) holds test leftovers, including staff accounts
+  `admin.*@example.test` created by the admin UI agent. Do not seed staging from it.
 
 Working agreements from the owner: several agents may run in parallel on this project; keep
 going without waiting for prompts; staging only; the owner's reservenepal.com session was used
@@ -96,10 +99,9 @@ staging host. See RELEASE_CHECKLIST.md.
 
 ## Next tasks, in order
 
-1. Fix the audit failures and commit the CI workflows.
-2. API: public settings endpoint; add the missing fields to the booking view; location lookup by id.
-3. Admin dashboard UI in `apps/web` (staff sign-in with second factor, then every admin API area).
-4. Playwright suites in `e2e/`: customer and admin journeys, negative cases, responsive at 390/768/1280, accessibility.
-5. Structured logging, S3 storage driver, restore drill as a non-superuser, audit-log protection.
-6. Build and run the Docker images where Docker is available; staging deployment once the owner provides a host.
-7. Update IMPLEMENTATION_BACKLOG.md row by row, TEST_REPORT.md, SECURITY_REPORT.md, release report.
+1. Check the first CI run on GitHub and fix what it shows.
+2. Playwright suite for the admin dashboard; add it to the regression run.
+3. Wire the customer website to the public settings, location lookup and new booking fields.
+4. Close the API gaps listed above (vehicle document review, clearing optional fields, driver picker permission).
+5. Bring IMPLEMENTATION_BACKLOG.md, TEST_REPORT.md, SECURITY_REPORT.md, SECURITY_CHECKLIST.md and the deployment docs up to date; write the release report.
+6. Build and run the Docker images where Docker is available; staging deployment once the owner provides a host and credentials.

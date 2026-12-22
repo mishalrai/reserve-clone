@@ -178,7 +178,7 @@ test.describe('(b) two tabs, two customers', () => {
     await tabA.waitForURL(`${WEB_ORIGIN}/account/profile`);
     await expect(tabA.getByTestId('profile-email')).toHaveValue(two.email);
     await expect(tabA.getByTestId('profile-name')).toHaveValue('Bina Two');
-    await expect(tabA.getByTestId('account-menu')).toHaveAccessibleName('Account menu for Bina Two');
+    await expect(tabA.getByTestId('account-menu')).toHaveAccessibleName('BT, account menu for Bina Two');
     await expect(tabA.locator('body')).not.toContainText(one.email);
     await expect(tabA.locator('body')).not.toContainText('Anil One');
     expect(await liveSessions(one.email)).toBe(0);
@@ -250,7 +250,7 @@ test.describe('(c) a new sign-in replaces whatever session the browser still hol
     await page.getByTestId('header-signin').click();
     await submitSignIn(page, two.email, two.password);
     await expectSignedIn(page);
-    await expect(page.getByTestId('account-menu')).toHaveAccessibleName('Account menu for Bina Two');
+    await expect(page.getByTestId('account-menu')).toHaveAccessibleName('BT, account menu for Bina Two');
 
     // The server ended customer one's session when it issued customer two's.
     expect(await liveSessions(one.email)).toBe(0);

@@ -24,6 +24,7 @@ class SettingsPatchDto {
   @IsOptional() @IsInt() roundTripIncludedDays?: number;
   @IsOptional() @IsBoolean() cashConfirmationRequired?: boolean;
   @IsOptional() @IsInt() maxUnpaidBookings?: number;
+  @IsOptional() @IsNumber() confirmationDeadlineHours?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => RefundTierDto) fullPaymentRefundTiers?: RefundTierDto[];
   @IsOptional() @IsNumber() @Min(0) @Max(8760) advanceRefundMinHours?: number;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_PAISA) refundTransactionFeePaisa?: number;

@@ -29,8 +29,8 @@ import { openAs } from '../support/ui';
  *                                 signed-in page at desktop width.
  */
 const SLOT = { search: 40, checkout: 41, bookings: 42, info: 43 };
-const DL = ['definition-list', 'dlitem'];
-const NAME = ['label-content-name-mismatch'];
+const DL: string[] = [];
+const NAME: string[] = [];
 
 interface Finding {
   state: string;
@@ -106,7 +106,7 @@ scenario('vehicle information dialog', DL, async ({ page, scan, testInfo, hour }
   }
 });
 
-scenario('checkout', [...DL, ...NAME], async ({ page, newCustomer, scan, testInfo, hour }) => {
+scenario('checkout', [], async ({ page, newCustomer, scan, testInfo, hour }) => {
   const customer = await newCustomer('a11y-checkout');
   const trip = await oneWay('Kathmandu', 'Pokhara', pickupFor(testInfo, SLOT.checkout, hour));
   const api = await Api.as(customer);
@@ -143,7 +143,7 @@ scenario('sign-in dialog', [], async ({ page, scan }) => {
   await scan('one-time code dialog');
 });
 
-scenario('my bookings and booking detail', [...DL, ...NAME], async ({ page, newCustomer, scan, testInfo, hour }) => {
+scenario('my bookings and booking detail', [], async ({ page, newCustomer, scan, testInfo, hour }) => {
   const customer = await newCustomer('a11y-bookings');
   const trip = await oneWay('Kathmandu', 'Pokhara', pickupFor(testInfo, SLOT.bookings, hour));
   const api = await Api.as(customer);

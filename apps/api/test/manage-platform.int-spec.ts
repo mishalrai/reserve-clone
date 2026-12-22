@@ -394,3 +394,12 @@ describe('audit trail, settings, reports and dashboard', () => {
     });
   });
 });
+
+describe('settings: every setting can be changed through the admin API', () => {
+  it('has a patch field for each key in the settings schema', async () => {
+    const { settingsSchema } = await import('../src/settings/settings.service');
+    const source = (await import('fs')).readFileSync(require.resolve('../src/admin/manage.settings.controller.ts'), 'utf8');
+    const missing = Object.keys(settingsSchema.shape).filter((k) => !new RegExp(`\\b${k}\\?:`).test(source));
+    expect(missing).toEqual([]);
+  });
+});

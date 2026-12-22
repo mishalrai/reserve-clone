@@ -1,0 +1,154 @@
+name: CI
+
+# Checks only. Nothing here builds images, publishes or deploys.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token; no job needs more, and no job uses a secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  NEXT_TELEMETRY_DISABLED: "1"
+  CHECKPOINT_DISABLE: "1"
+
+# Third-party actions are pinned to a commit; the comment gives the release it belongs to.
+
+jobs:
+  verify:
+    name: Lint, types, tests, audit, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sawari_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sawari_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway database inside this job; not a secret. The integration suite reads this
+      # variable (apps/api/test/db-url.ts) and applies the migrations itself.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sawari_test?schema=public
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        # Version comes from "packageManager" in package.json.
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @sawari/api db:generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: API unit tests
+        run: pnpm test
+
+      - name: API integration tests (PostgreSQL 16)
+        run: pnpm test:int
+
+      - name: Dependency audit (production dependencies, high and critical fail)
+        run: pnpm audit --prod --audit-level high
+
+      - name: Build API
+        run: pnpm --filter @sawari/api build
+
+      - name: Build web
+        env:
+          API_ORIGIN: http://127.0.0.1:4000
+        run: pnpm --filter @sawari/web build
+
+  e2e:
+    name: Playwright end-to-end
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sawari_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sawari_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # The only thing the suite needs from outside. Everything else — ports, test-only
+      # secrets, development drivers, the payment simulator — is set by e2e/support/env.ts,
+      # and e2e/playwright.config.ts migrates, seeds and starts the API and the web app itself.
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sawari_e2e?schema=public
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @sawari/api db:generate
+
+      # The suite has Chromium, Firefox and WebKit projects.
+      - name: Install Playwright browsers
+        run: pnpm --filter @sawari/e2e exec playwright install --with-deps chromium firefox webkit
+
+      - name: Run Playwright tests
+        run: pnpm e2e
+
+      # Traces and screenshots of failed tests. They hold only the suite's own test accounts.
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7

@@ -118,9 +118,9 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
 }
 
 /** A definition row used in summaries: label left, value right. */
-export function Row({ label, children, strong }: { label: ReactNode; children: ReactNode; strong?: boolean }) {
+export function Row({ label, children, strong, className }: { label: ReactNode; children: ReactNode; strong?: boolean; className?: string }) {
   return (
-    <div className={cn('flex items-baseline justify-between gap-4 py-1.5 text-sm', strong && 'text-base font-bold')}>
+    <div className={cn('flex items-baseline justify-between gap-4 py-1.5 text-sm', strong && 'text-base font-bold', className)}>
       <dt className={strong ? '' : 'text-secondary'}>{label}</dt>
       <dd className="text-right font-semibold">{children}</dd>
     </div>

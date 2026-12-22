@@ -5,12 +5,18 @@ const BASE = '/api/v1';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  /** Every message the API sent (validation can report several); `message` is the first. */
+  readonly messages: string[];
+  /** The API's id for the failed request (`X-Request-Id`), for quoting to whoever reads the logs. */
+  readonly requestId: string | null;
 
-  constructor(status: number, message: string, code: string | null = null) {
+  constructor(status: number, message: string, code: string | null = null, messages?: string[], requestId: string | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.messages = messages?.length ? messages : [message];
+    this.requestId = requestId;
   }
 }
 
@@ -211,10 +217,11 @@ async function parse(res: Response): Promise<unknown> {
   }
 }
 
-function toError(status: number, body: unknown): ApiError {
-  const b = (body ?? {}) as { message?: unknown; code?: unknown };
+function toError(status: number, body: unknown, headerRequestId: string | null = null): ApiError {
+  const b = (body ?? {}) as { message?: unknown; code?: unknown; requestId?: unknown };
+  const requestId = typeof b.requestId === 'string' ? b.requestId : headerRequestId;
   const message = Array.isArray(b.message) ? String(b.message[0] ?? '') : typeof b.message === 'string' ? b.message : '';
-  return new ApiError(status, message || `Request failed (${status})`, typeof b.code === 'string' ? b.code : null);
+  return new ApiError(status, message || `Request failed (${status})`, typeof b.code === 'string' ? b.code : null, Array.isArray(b.message) ? b.message.map(String) : undefined, requestId);
 }
 
 async function doRefresh(): Promise<boolean> {
@@ -346,7 +353,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     }
   }
   const body = await parse(res);
-  if (!res.ok) throw toError(res.status, body);
+  if (!res.ok) throw toError(res.status, body, res.headers.get('x-request-id'));
   return body as T;
 }
 
@@ -359,7 +366,7 @@ export async function fetchFile(url: string): Promise<Blob> {
     if (actingAs && sessionSubject !== actingAs) throw new ApiError(401, 'Your session changed. Please try again.', 'SESSION_CHANGED');
     res = await get();
   }
-  if (!res.ok) throw new ApiError(res.status, 'File not available');
+  if (!res.ok) throw new ApiError(res.status, 'File not available', null, undefined, res.headers.get('x-request-id'));
   return res.blob();
 }
 

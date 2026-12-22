@@ -117,7 +117,8 @@ export function Header() {
                   onClick={() => setMenu((v) => !v)}
                   aria-haspopup="menu"
                   aria-expanded={menu}
-                  aria-label={`Account menu for ${user.fullName}`}
+                  // The spoken name starts with what is shown, so voice-control users can say what they see.
+                  aria-label={`${initials(user.fullName)}, account menu for ${user.fullName}`}
                   className="flex size-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-white"
                   data-testid="account-menu"
                 >

@@ -63,13 +63,7 @@ test('the refresh endpoint refuses a request sent from another site', async ({ r
 for (const path of ['/api/docs', '/api/docs-json', '/api/docs/swagger-ui-init.js']) {
   test(`production build: API documentation is not reachable through the web origin (${path})`, async ({ request }) => {
     test.skip(WEB_MODE !== 'prod', 'only meaningful against a production build; run with E2E_WEB_MODE=prod');
-    // FINDING (apps/web/next.config.ts): the web app rewrites all of /api/* to the API, including
-    // /api/docs, and has no rule of its own for the documentation. The only thing keeping Swagger
-    // off the public origin is the API's NODE_ENV check in apps/api/src/main.ts. The e2e API has to
-    // run with NODE_ENV=development (the payment simulator and log mail driver refuse production),
-    // so here the production web build serves the full API documentation. Remove this marker once
-    // the web origin stops forwarding /api/docs (for example by proxying only /api/v1/*).
-    test.fail(true, 'Web origin forwards /api/docs to the API; docs are public whenever the API runs in development mode');
+    // The web origin proxies only /api/v1/*, so the API's documentation is never reachable through it.
     const res = await request.get(`${WEB_ORIGIN}${path}`, { failOnStatusCode: false, maxRedirects: 0 });
     expect(res.status(), `${path} answered ${res.status()} through the web origin`).toBeGreaterThanOrEqual(400);
     expect(await res.text()).not.toMatch(/swagger|openapi/i);

@@ -41,7 +41,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   async rewrites() {
-    return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
+    // Only the versioned API is exposed through the site. Anything else under /api (such as the
+    // API's own documentation in development) is not reachable from the web origin.
+    return [{ source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` }];
   },
   async headers() {
     // The API sets its own headers on what it serves; these cover the pages.

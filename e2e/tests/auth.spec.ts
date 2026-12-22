@@ -20,7 +20,7 @@ test('sign in with a password, then sign out: the server session ends', async ({
   await expect(page.getByTestId('auth-dialog')).toBeHidden();
   await expectSignedIn(page);
   await expect(page.getByTestId('account-menu')).toHaveText('MG');
-  await expect(page.getByTestId('account-menu')).toHaveAccessibleName('Account menu for Maya Gurung');
+  await expect(page.getByTestId('account-menu')).toHaveAccessibleName('MG, account menu for Maya Gurung');
   // One from sign-up through the API, one from this browser.
   expect(await liveSessions(customer.email)).toBe(2);
 

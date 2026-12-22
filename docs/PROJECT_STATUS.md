@@ -2,20 +2,19 @@
 
 Updated 2026-12-22.
 
-**Not release-ready.** Roughly the backend half of the booking core exists and is tested;
-the customer website exists but has no automated tests, and there is no admin interface yet.
+**Not release-ready**, but the application itself is built: API, customer website and admin
+dashboard exist and run together locally.
 
-- Done: reference investigation and documents; database; authentication; search and pricing;
-  booking holds, checkout, promo codes, cancellation; payments against a ConnectIPS simulator; profile, phone verification,
-  identity documents and account deletion.
-- Tests: 75 unit and 705 integration tests pass against a real PostgreSQL database.
-- Security: 30 findings recorded so far, 29 fixed with regression tests, 1 accepted as low (SF-11).
-- Admin API is complete (fleet, operations, catalogue, promotions, users, reports, content).
-- Customer website is built and committed (lint, typecheck and build pass; exercised by hand in a browser, no automated tests yet).
-- Infrastructure files and seed data are committed; no Docker image has been built or run.
-- Not started: admin dashboard UI, automated end-to-end tests, staging deployment. CI workflows are written but held back.
+- API: 75 unit and 706 integration tests pass against a real PostgreSQL database.
+- Customer website: 86 end-to-end browser tests pass on Chromium at phone, tablet and desktop
+  sizes against a production build. Firefox has never run (it does not launch on the build machine).
+- Admin dashboard: exercised by hand in a browser by the agent that built it; no automated tests yet.
+- Security: 47 findings recorded; all fixed or mitigated except one accepted as low (SF-11).
+  One dependency advisory (moderate) remains, with its exploit path blocked (SF-40).
+- Payments are verified only against a local ConnectIPS simulator.
+- Infrastructure files exist; no Docker image has been built or run; nothing is deployed.
+- CI workflows are committed but have never run on GitHub.
 - Blocked on the owner: payment sandbox credentials, Google client id, email/SMS providers,
   object storage, staging host.
 
-Details: LIVE_PROGRESS.md. Requirement-level status: IMPLEMENTATION_BACKLOG.md (not yet
-updated row by row for this session's work; LIVE_PROGRESS.md is the accurate summary).
+Details and next steps: LIVE_PROGRESS.md. IMPLEMENTATION_BACKLOG.md is not yet updated row by row.

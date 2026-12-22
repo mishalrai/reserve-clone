@@ -1,0 +1,130 @@
+name: Deploy to staging (manual)
+
+# SKELETON. Runs only when a person starts it from the Actions tab, and then only after a
+# reviewer approves the "staging" environment. It never runs on push, pull request or schedule.
+#
+# One-time setup in the repository settings (not done; needs the owner):
+#   Settings -> Environments -> "staging":
+#     - Required reviewers: at least one person (this is the approval gate).
+#     - Deployment branches: main only.
+#     - Environment secrets (all required; the job stops at the first step if any is missing):
+#         STAGING_SSH_HOST          host name or address of the staging server
+#         STAGING_SSH_USER          unprivileged deploy user on that server (in the docker group)
+#         STAGING_SSH_PRIVATE_KEY   private key for that user (deploy-only key)
+#         STAGING_SSH_KNOWN_HOSTS   the server's host key line(s), from `ssh-keyscan -H <host>`
+#         STAGING_DEPLOY_PATH       directory on the server holding the checkout and infra/.env.staging
+#
+# Application configuration (database passwords, JWT secret, ConnectIPS key …) is NOT stored in
+# GitHub. It lives only in infra/.env.staging on the staging server; see docs/DEPLOYMENT_GUIDE.md.
+#
+# There is no production workflow, and this one must not be adapted into one without the
+# owner's written approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA to deploy (must already have passed CI)
+        required: true
+        type: string
+      confirm:
+        description: Type "deploy to staging" to confirm
+        required: true
+        type: string
+
+# Least privilege: read the code, and read check results to confirm the commit passed CI.
+# No write permission of any kind; the SSH secrets live in the "staging" environment.
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    steps:
+      - name: Check confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ "$CONFIRM" != "deploy to staging" ]; then
+            echo "::error::Confirmation text did not match; nothing was deployed."
+            exit 1
+          fi
+          if ! printf '%s' "$REF" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::ref must be a full 40-character commit SHA."
+            exit 1
+          fi
+
+      - name: Require staging secrets
+        env:
+          STAGING_SSH_HOST: ${{ secrets.STAGING_SSH_HOST }}
+          STAGING_SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+          STAGING_SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          STAGING_SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          STAGING_DEPLOY_PATH: ${{ secrets.STAGING_DEPLOY_PATH }}
+        run: |
+          missing=0
+          for name in STAGING_SSH_HOST STAGING_SSH_USER STAGING_SSH_PRIVATE_KEY STAGING_SSH_KNOWN_HOSTS STAGING_DEPLOY_PATH; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Environment secret $name is not set."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Staging is not configured; nothing was deployed."
+            exit 1
+          fi
+
+      - name: Check out the requested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only what has been merged and has passed the CI workflow may be deployed.
+      - name: Require the commit to be on main
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! git merge-base --is-ancestor "$REF" origin/main; then
+            echo "::error::Commit $REF is not on main; nothing was deployed."
+            exit 1
+          fi
+
+      - name: Require a passing CI run for the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+          CHECK_NAME: Lint, types, tests, audit, build
+        run: |
+          conclusion="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF}/check-runs?per_page=100" \
+            --jq "[.check_runs[] | select(.name == \"${CHECK_NAME}\")] | sort_by(.completed_at) | last | .conclusion // \"missing\"")"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI check \"${CHECK_NAME}\" for $REF is \"$conclusion\", not \"success\"; nothing was deployed."
+            exit 1
+          fi
+
+      # ── Not implemented on purpose ─────────────────────────────────────────────────────
+      # No staging host exists yet, so the remote steps are written down but not wired up.
+      # When the host is provided, replace the final step with, in this order:
+      #   1. Install the SSH key and known_hosts from the secrets (no StrictHostKeyChecking=no).
+      #   2. On the server, in $STAGING_DEPLOY_PATH:  git fetch && git checkout --detach <ref>
+      #   3. cd infra && C="docker compose --env-file .env.staging -f docker-compose.staging.yml"
+      #   4. $C --profile ops run --rm backup              # restore point before anything changes
+      #   5. IMAGE_TAG=<ref> $C build
+      #   6. IMAGE_TAG=<ref> $C up -d                      # migrate runs first and must succeed
+      #   7. Smoke test: https://<domain>/api/v1/health/ready returns {"status":"ok"}
+      #   8. On failure: redeploy the previous IMAGE_TAG (docs/DEPLOYMENT_GUIDE.md, "Rollback").
+      - name: Stop — remote deployment steps are not implemented
+        run: |
+          echo "::error::deploy-staging is a skeleton: the remote steps are documented in the workflow file but not implemented. Nothing was deployed."
+          exit 1

@@ -152,11 +152,10 @@ export function CostBreakdown({ price, promoLabel }: { price: Price; promoLabel?
           <span className="text-success">− {formatMoney(price.promoDiscountPaisa)}</span>
         </Row>
       )}
-      <div className="mt-2 border-t border-line/50 pt-2">
-        <Row label="Total price" strong>
-          <span data-testid="price-total">{formatMoney(price.totalPaisa)}</span>
-        </Row>
-      </div>
+      {/* The divider sits on the row itself: a list of terms may only contain term/value groups. */}
+      <Row label="Total price" strong className="mt-2 border-t border-line/50 pt-3">
+        <span data-testid="price-total">{formatMoney(price.totalPaisa)}</span>
+      </Row>
     </dl>
   );
 }

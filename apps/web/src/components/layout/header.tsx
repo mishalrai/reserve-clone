@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useAuth, signOutProblem } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Icon, type IconName } from '@/components/ui/icons';
@@ -50,8 +50,8 @@ export function Header() {
     try {
       await signOut();
       toast('You are signed out.', 'success');
-    } catch {
-      toast('We could not reach the server to finish signing you out. This page is signed out, and we will finish as soon as you are back online. If this is a shared device, check your connection and reload before leaving.', 'error');
+    } catch (e) {
+      toast(signOutProblem(e), 'error');
     }
     if (pathname.startsWith('/checkout')) router.push('/');
   };

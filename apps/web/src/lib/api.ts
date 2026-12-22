@@ -61,7 +61,12 @@ export const hasAccessToken = (): boolean => accessToken !== null;
 export function setAccessToken(token: string | null): void {
   accessToken = token;
   sessionSubject = subjectOf(token);
-  if (token) announce();
+  if (token) {
+    // A new session has been established on purpose; the old one's cookie has been replaced,
+    // so there is no longer a sign-out waiting to be delivered.
+    flag.set(false);
+    announce();
+  }
 }
 
 // ───────────── sign-out that cannot be silently undone ─────────────
@@ -70,20 +75,26 @@ export function setAccessToken(token: string | null): void {
 // so reloading the page can never quietly sign the person back in.
 
 const LOGOUT_PENDING = 'sawari.logoutPending';
+/** Kept in memory as well, so the block holds for this page even where storage is unavailable. */
+let pendingInMemory = false;
 const flag = {
   get: (): boolean => {
+    if (pendingInMemory) return true;
     try {
       return window.localStorage.getItem(LOGOUT_PENDING) === '1';
     } catch {
       return false;
     }
   },
-  set: (on: boolean): void => {
+  /** Returns whether the value was written to storage that survives a reload. */
+  set: (on: boolean): boolean => {
+    pendingInMemory = on;
     try {
       if (on) window.localStorage.setItem(LOGOUT_PENDING, '1');
       else window.localStorage.removeItem(LOGOUT_PENDING);
+      return true;
     } catch {
-      // Storage unavailable (private mode): the in-memory token is cleared regardless.
+      return false;
     }
   },
 };
@@ -100,18 +111,60 @@ async function postLogout(): Promise<boolean> {
   return false;
 }
 
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retrying = false;
+
 /**
- * Ends the session on the server. Returns false when the server could not be reached; the
- * page is signed out either way, and the sign-out is completed before any later refresh.
+ * Keeps trying to deliver a sign-out that has not reached the server: when the browser comes
+ * back online, when the tab is shown again, and on a growing timer. It never runs once a new
+ * session exists (signing in clears the flag), so it cannot end a session the person just started.
  */
-export async function logoutRequest(): Promise<boolean> {
-  flag.set(true);
+async function retryPendingLogout(delayMs = 5_000): Promise<void> {
+  if (retrying || !flag.get() || accessToken !== null) return;
+  retrying = true;
+  try {
+    if (await postLogout()) {
+      if (accessToken === null) flag.set(false);
+      return;
+    }
+  } finally {
+    retrying = false;
+  }
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => void retryPendingLogout(Math.min(delayMs * 2, 300_000)), delayMs);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => void retryPendingLogout());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void retryPendingLogout();
+  });
+  if (flag.get()) void retryPendingLogout();
+}
+
+export type LogoutResult = 'done' | 'pending' | 'not-saved';
+
+/**
+ * Ends the session on the server. The page is signed out in every case.
+ * - 'done': the server confirmed.
+ * - 'pending': the server could not be reached; this browser will not refresh the session
+ *   until the sign-out has been delivered, and keeps retrying.
+ * - 'not-saved': the server could not be reached and the browser would not store the pending
+ *   state either, so a reload could sign the person back in. They must be told.
+ */
+export async function logoutRequest(): Promise<LogoutResult> {
+  const saved = flag.set(true);
   accessToken = null;
   sessionSubject = null;
-  const done = await postLogout();
-  if (done) flag.set(false);
-  announce();
-  return done;
+  if (await postLogout()) {
+    flag.set(false);
+    announce();
+    return 'done';
+  }
+  void retryPendingLogout();
+  // Other tabs are only told to reload when reloading will keep them signed out.
+  if (saved) announce();
+  return saved ? 'pending' : 'not-saved';
 }
 
 export const logoutPending = (): boolean => typeof window !== 'undefined' && flag.get();
@@ -188,6 +241,8 @@ export function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
+const SIGN_IN_PATHS = new Set(['/auth/login', '/auth/otp/verify', '/auth/google', '/auth/verify-email']);
+
 export interface ApiOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** JSON body. */
@@ -238,6 +293,9 @@ async function send(path: string, opts: ApiOptions): Promise<Response> {
  * triggers one refresh and one replay; the Idempotency-Key, if any, is the same on the replay.
  */
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
+  // Signing in while an earlier sign-out is still undelivered: deliver it first, while the old
+  // cookie is still there to identify the session being ended.
+  if (accessToken === null && SIGN_IN_PATHS.has(path) && flag.get()) await postLogout();
   const hadToken = accessToken !== null;
   const actingAs = sessionSubject;
   let res = await send(path, opts);

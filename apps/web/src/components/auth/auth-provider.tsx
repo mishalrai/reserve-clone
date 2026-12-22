@@ -110,9 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Rejects when the server could not be told; the page is signed out either way. */
   const signOut = useCallback(async () => {
-    const ended = await logoutRequest();
+    const result = await logoutRequest();
     forget();
-    if (!ended) throw new Error('logout-pending');
+    if (result !== 'done') throw new Error(result);
   }, [forget]);
 
   const openAuth = useCallback((mode: AuthMode = 'signin', then?: () => void) => {
@@ -155,3 +155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   );
 }
+
+/** What to tell someone whose sign-out did not reach the server. Never claims more than is true. */
+export const signOutProblem = (e: unknown): string =>
+  e instanceof Error && e.message === 'not-saved'
+    ? 'We could not reach the server, so you are still signed in on this browser. Check your connection and sign out again before leaving this device.'
+    : 'This page is signed out, but the server has not confirmed it yet. We will keep trying while this page is open; on a shared device, reconnect and reload to make sure before you leave.';

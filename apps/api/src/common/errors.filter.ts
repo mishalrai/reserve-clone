@@ -29,6 +29,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         res.status(HttpStatus.NOT_FOUND).json({ statusCode: 404, message: 'Not found' });
         return;
       }
+      // The database could not start or finish the transaction in time: the server is busy, the
+      // request did nothing, and it is safe to try again.
+      if (exception.code === 'P2028' || exception.code === 'P2024') {
+        res.setHeader('Retry-After', '2');
+        res.status(HttpStatus.SERVICE_UNAVAILABLE).json({ statusCode: 503, code: 'BUSY', message: 'We are busy right now. Please try again in a moment.' });
+        return;
+      }
       if (exception.code === 'P2003') {
         res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: 'IN_USE', message: 'Referenced by other records' });
         return;

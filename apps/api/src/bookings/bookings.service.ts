@@ -105,7 +105,9 @@ export class BookingsService implements OnModuleInit {
 
         const vehicle = await tx.vehicle.findUnique({ where: { id: vehicleId }, include: vehicleForQuote });
         if (!vehicle || !this.quotes.eligible(plan, vehicle)) throw new NotFoundException('Vehicle not available for this request');
-        const price = (await this.quotes.price(plan, [vehicle])).get(vehicle.id);
+        // Priced on the transaction's own connection: while this request holds the vehicle lock it
+        // must not wait for another connection that queued requests may be occupying.
+        const price = (await this.quotes.price(plan, [vehicle], null, tx)).get(vehicle.id);
         if (!price) throw new NotFoundException('Vehicle not available for this request');
 
         if (plan.hotDeal) {

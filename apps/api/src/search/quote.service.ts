@@ -190,7 +190,8 @@ export class QuoteService {
   }
 
   /** Prices a set of vehicles for a plan. Vehicles with no applicable fare are left out. */
-  async price(plan: TripPlan, vehicles: QuoteVehicle[], promo?: PromoInput | null): Promise<Map<string, PriceBreakdown>> {
+  /** Pass the transaction client when pricing inside a transaction, so no second connection is needed. */
+  async price(plan: TripPlan, vehicles: QuoteVehicle[], promo?: PromoInput | null, db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<Map<string, PriceBreakdown>> {
     const out = new Map<string, PriceBreakdown>();
     if (!vehicles.length) return out;
     const typeIds = [...new Set(vehicles.map((v) => v.vehicleTypeId))];
@@ -202,16 +203,16 @@ export class QuoteService {
 
     if ((plan.service === 'ONE_WAY' || plan.service === 'ROUND_TRIP') && plan.route) {
       const [fares, overrides] = await Promise.all([
-        this.prisma.routeFare.findMany({ where: { routeId: plan.route.id, vehicleTypeId: { in: typeIds } } }),
-        this.prisma.vehicleRouteFare.findMany({ where: { routeId: plan.route.id, vehicleId: { in: vehicles.map((v) => v.id) } } }),
+        db.routeFare.findMany({ where: { routeId: plan.route.id, vehicleTypeId: { in: typeIds } } }),
+        db.vehicleRouteFare.findMany({ where: { routeId: plan.route.id, vehicleId: { in: vehicles.map((v) => v.id) } } }),
       ]);
       routeFares = new Map(fares.map((f) => [f.vehicleTypeId, f]));
       vehicleFares = new Map(overrides.map((f) => [f.vehicleId, f]));
     } else if (plan.service === 'TOUR_PACKAGE') {
-      const rows = await this.prisma.tourPackagePrice.findMany({ where: { packageId: plan.tourPackage!.id, vehicleTypeId: { in: typeIds } } });
+      const rows = await db.tourPackagePrice.findMany({ where: { packageId: plan.tourPackage!.id, vehicleTypeId: { in: typeIds } } });
       typePrices = new Map(rows.map((r) => [r.vehicleTypeId, r.pricePaisa]));
     } else if (plan.service === 'HOURLY') {
-      const rows = await this.prisma.hourlyPlanPrice.findMany({ where: { planId: plan.hourlyPlan!.id, vehicleTypeId: { in: typeIds } } });
+      const rows = await db.hourlyPlanPrice.findMany({ where: { planId: plan.hourlyPlan!.id, vehicleTypeId: { in: typeIds } } });
       typePrices = new Map(rows.map((r) => [r.vehicleTypeId, r.pricePaisa]));
     }
 

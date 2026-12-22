@@ -42,6 +42,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     }
 
+    // The request passed validation but still did not fit the data model (typically `null` for a
+    // field that cannot be empty). That is the caller's mistake, not a server fault.
+    if (exception instanceof Prisma.PrismaClientValidationError) {
+      res.status(HttpStatus.BAD_REQUEST).json({ statusCode: 400, code: 'INVALID_VALUE', message: 'One of the values sent is not allowed for its field' });
+      return;
+    }
+
     if (isExclusionViolation(exception)) {
       res.status(HttpStatus.CONFLICT).json({ statusCode: 409, code: 'UNAVAILABLE', message: 'Vehicle is not available for the selected time' });
       return;

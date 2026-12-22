@@ -188,6 +188,14 @@ describe('search and bookings', () => {
       expect(late.body.code).toBe('NOT_HELD');
     });
 
+    it('a hold that has just run out is shown as expired before the sweeper records it', async () => {
+      const first = await hold(u, oneWay({ vehicleId: c.car1.id })).expect(201);
+      await t.prisma.booking.update({ where: { id: first.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
+      const seen = await t.http.get(`/api/v1/bookings/${first.body.id}`).set(u.auth).expect(200);
+      expect(seen.body).toMatchObject({ status: 'EXPIRED', holdExpiresAt: null });
+      expect((await t.prisma.booking.findUniqueOrThrow({ where: { id: first.body.id } })).status).toBe('HELD');
+    });
+
     it('the sweeper expires stale holds', async () => {
       const first = await hold(u, oneWay({ vehicleId: c.car1.id })).expect(201);
       await t.prisma.booking.update({ where: { id: first.body.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });

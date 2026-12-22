@@ -204,10 +204,14 @@ export class BookingsService implements OnModuleInit {
   view(b: FullBooking) {
     const showDriver = b.driver && (b.status === 'CONFIRMED' || b.status === 'IN_PROGRESS');
     const quote = b.quote as Record<string, unknown>;
+    // A reservation whose time has run out is shown as expired straight away, even in the few
+    // seconds before the background job records it. (One awaiting payment is left alone: a
+    // payment may still be in flight, and the payment job decides that.)
+    const lapsed = b.status === 'HELD' && !!b.holdExpiresAt && b.holdExpiresAt <= new Date();
     return {
       id: b.id,
       reference: b.reference,
-      status: b.status,
+      status: lapsed ? 'EXPIRED' : b.status,
       serviceType: b.serviceType,
       pickup: { id: b.pickupLocationId, name: quote.pickupName },
       destination: b.destinationLocationId ? { id: b.destinationLocationId, name: quote.destinationName } : null,
@@ -245,7 +249,7 @@ export class BookingsService implements OnModuleInit {
         refundedPaisa: b.refundedPaisa,
         balancePaisa: Math.max(0, b.totalPaisa - b.paidPaisa),
       },
-      holdExpiresAt: b.status === 'HELD' || b.status === 'PENDING_PAYMENT' ? b.holdExpiresAt : null,
+      holdExpiresAt: !lapsed && (b.status === 'HELD' || b.status === 'PENDING_PAYMENT') ? b.holdExpiresAt : null,
       driver: showDriver ? { name: b.driver!.fullName, phone: b.driver!.phone } : null,
       refunds: b.refunds.map((r) => ({ id: r.id, amountPaisa: r.amountPaisa, status: r.status, createdAt: r.createdAt })),
       timeline: b.events.map((e) => ({ status: e.toStatus, at: e.createdAt })),

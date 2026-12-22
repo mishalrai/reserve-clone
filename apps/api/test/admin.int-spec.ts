@@ -173,6 +173,22 @@ describe('admin: fleet and operations', () => {
     });
   });
 
+  describe('bad values', () => {
+    it('null for a field that cannot be empty is a 400, never a server error', async () => {
+      const attempts: [string, object][] = [
+        [`/locations/${c.ktm.id}`, { name: null }],
+        [`/vehicle-types/${c.suv.id}`, { name: null }],
+        [`/vehicles/${c.car1.id}`, { name: null }],
+        [`/vehicles/${c.car1.id}`, { seats: null }],
+      ];
+      for (const [path, body] of attempts) {
+        const res = await t.http.patch(`${A}${path}`).set(admin.auth).send(body);
+        expect([path, JSON.stringify(body), res.status]).toEqual([path, JSON.stringify(body), 400]);
+      }
+      expect((await t.prisma.location.findUniqueOrThrow({ where: { id: c.ktm.id } })).name).toBe('Kathmandu');
+    });
+  });
+
   describe('booking operations', () => {
     it('runs a cash booking from request to completion', async () => {
       const id = await cashBooking();
@@ -254,7 +270,10 @@ describe('admin: fleet and operations', () => {
       const id = await cashBooking();
       await t.jobs.runRecurring();
       expect((await t.prisma.booking.findUniqueOrThrow({ where: { id } })).status).toBe('PENDING_CONFIRMATION');
-      await t.prisma.$executeRaw`UPDATE "Booking" SET "updatedAt" = timezone('UTC', now()) - interval '13 hours' WHERE "id" = ${id}`;
+      // Touching the booking (here: assigning a driver) does not restart the deadline.
+      const d = await driver(9);
+      await post(admin, `/bookings/${id}/driver`, { driverId: d.id }).expect(200);
+      await t.prisma.$executeRaw`UPDATE "Booking" SET "createdAt" = timezone('UTC', now()) - interval '13 hours' WHERE "id" = ${id}`;
       await t.jobs.runRecurring();
       const b = await t.prisma.booking.findUniqueOrThrow({ where: { id }, include: { allocation: true } });
       expect(b).toMatchObject({ status: 'REJECTED', cancelReason: 'Not confirmed in time' });
@@ -312,6 +331,9 @@ describe('admin: fleet and operations', () => {
       const finance = await signInStaff(t, 'FINANCE_MANAGER');
       await post(finance, `/refunds/${refund.id}/decision`, { approve: false }).expect(400);
       await post(finance, `/refunds/${refund.id}/decision`, { approve: false, note: 'Paid in cash, returned by hand' }).expect(200);
+      // The customer is told, even though it was staff who raised the request.
+      const told = await t.prisma.notification.findFirstOrThrow({ where: { userId: u.id, type: 'refund' } });
+      expect(told.title).toBe('Refund request declined');
       const surplus = await t.prisma.refund.create({ data: { bookingId: id, amountPaisa: 5_000, reason: 'Duplicate', surplus: true, requestedById: u.id } });
       expect((await post(admin, `/refunds/${surplus.id}/decision`, { approve: false, note: 'No thanks' }).expect(409)).body.code).toBe('SURPLUS_REFUND');
       await post(admin, `/refunds/${surplus.id}/decision`, { approve: true }).expect(200);

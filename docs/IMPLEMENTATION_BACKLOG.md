@@ -1,133 +1,199 @@
 # Implementation Backlog
 
-One row per requirement. Statuses: Not started · Investigating · Planned · In progress ·
-Implemented · Testing · Verified · Blocked. **Implemented is not Verified**: a row becomes
-Verified only when the tests named in it were run and passed, with the result recorded.
+One row per requirement, describing the code at commit `fe97c60` (2026-12-22).
 
-Priority: **P0** needed for a customer to book and staff to operate · **P1** needed for the
-staging release · **P2** can follow.
+## How to read this
 
-Source in the description: (R) reproduces observed reference behaviour, (S) stated by the
+**Status** is one of four words:
+
+- **Not started** — nothing exists.
+- **Implemented** — the code exists, but no automated test that was run and passed can be
+  named for it (or the tests cover only part; the Remaining column says which part).
+- **Verified** — the test files named in the row exist, were run, and passed in the runs
+  listed below. Verified means verified by those automated tests in those environments. It
+  does not mean verified on staging: there is no staging.
+- **Blocked** — cannot be finished or verified without something from the owner. The blocker
+  is named. Where part of the work exists and is tested, the row says so.
+
+**Test result** refers to these recorded runs:
+
+| Tag | Run | Where | Result |
+|---|---|---|---|
+| U | API unit suite, `apps/api/src/**/*.spec.ts` (8 files) | GitHub CI run 51028902223 at `fe97c60`; also run locally for this update | 75 passed, 0 failed |
+| I | API integration suite, `apps/api/test/*.int-spec.ts` (15 files), real PostgreSQL 16 | GitHub CI run 51028902223 at `fe97c60`; also locally (LIVE_PROGRESS.md) | 726 passed, 0 failed |
+| E-ci | Playwright suite, web app in development mode; Chromium, viewports 390/768/1280, plus Firefox and WebKit for the two journey files | GitHub CI run 51028902223 at `fe97c60` | 203 tests: 175 passed, 0 failed, 28 skipped |
+| E-prod | Playwright suite against a production build of the web app; Chromium and the three viewports only | Local machine (LIVE_PROGRESS.md); not repeated for this update | 175 passed, 0 failed, 24 skipped |
+
+All payment tests use the local ConnectIPS simulator; all email and SMS tests use the log
+driver; all storage tests use local disk or a mocked S3 client. Details: TEST_REPORT.md.
+
+**Priority**: P0 needed for a customer to book and staff to operate · P1 needed for the
+staging release · P2 can follow.
+
+**Source** in the description: (R) reproduces observed reference behaviour, (S) stated by the
 reference but not observed, (I) independent design.
+
+Paths: `api/` = `apps/api/src/`, `web/` = `apps/web/src/`. Integration tests are in
+`apps/api/test/`, unit tests beside the code, browser tests in `e2e/tests/`.
 
 ## Reference investigation (REF)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+Documentation tasks. No automated test applies, so none is marked Verified.
+
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| REF-01 | Map public pages, routes and navigation | P0 | Verified | docs/reference-analysis/WEBSITE_MAP.md, PAGE_INVENTORY.md | n/a | Documented 2026-12-22 | Read-only; nothing submitted | Marketing domain, privacy text not read |
-| REF-02 | Exercise booking workflows and classify the twelve booking types | P0 | Verified | docs/reference-analysis/BOOKING_WORKFLOWS.md, FUNCTIONALITY_MATRIX.md, USER_JOURNEYS.md | n/a | Documented 2026-12-22 | Stopped before any submission | Round-trip results, hot-deal booking not exercised |
-| REF-03 | Record pricing observations and stated rules | P0 | Verified | docs/reference-analysis/PRICING_RULES.md | n/a | Documented 2026-12-22 | | Formulas are not observable |
-| REF-04 | Record design tokens and layout patterns | P1 | Verified | docs/reference-analysis/DESIGN_SYSTEM.md | n/a | Documented 2026-12-22 (desktop only) | | Tablet and mobile not investigated |
-| REF-05 | List gaps and owner decisions | P0 | Verified | docs/reference-analysis/REFERENCE_GAPS.md | n/a | Documented 2026-12-22 | | G-1 to G-5 await the owner |
+| REF-01 | Map public pages, routes and navigation | P0 | Implemented | docs/reference-analysis/WEBSITE_MAP.md, PAGE_INVENTORY.md | none (document) | n/a | Read-only; nothing submitted on the reference | Marketing domain and privacy text not read |
+| REF-02 | Exercise booking workflows and classify the twelve booking types | P0 | Implemented | docs/reference-analysis/BOOKING_WORKFLOWS.md, FUNCTIONALITY_MATRIX.md, USER_JOURNEYS.md | none (document) | n/a | Stopped before any submission | Round-trip results and hot-deal booking not exercised on the reference |
+| REF-03 | Record pricing observations and stated rules | P0 | Implemented | docs/reference-analysis/PRICING_RULES.md | none (document) | n/a | | Formulas are not observable |
+| REF-04 | Record design tokens and layout patterns | P1 | Implemented | docs/reference-analysis/DESIGN_SYSTEM.md | none (document) | n/a | | Desktop only; tablet and mobile not investigated on the reference |
+| REF-05 | List gaps and owner decisions | P0 | Implemented | docs/reference-analysis/REFERENCE_GAPS.md | none (document) | n/a | | G-1 to G-5 await the owner |
 
 ## Authentication and accounts (AUTH)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| AUTH-01 | Register with full name, email, password; consent to terms (R) | P0 | Not started | | | | Argon2id; no account enumeration | |
-| AUTH-02 | Email verification by one-time code (I) | P0 | Not started | | | | Hashed code, expiry, attempt limit | |
-| AUTH-03 | Sign in with email and password (R) | P0 | Not started | | | | Generic failure message; timing equalised | |
-| AUTH-04 | Sign in with a one-time code sent to email or phone (R) | P1 | Not started | | | | Resend cool-down; throttled | |
-| AUTH-05 | Sign in with Google, ID token verified server-side (R) | P1 | Not started | | | | Audience, issuer, expiry, verified email | Needs OAuth client id for live check |
-| AUTH-06 | Forgot / reset password by single-use emailed token (R) | P0 | Not started | | | | Sessions revoked on reset | |
-| AUTH-07 | Change password; set password for Google/OTP accounts (R) | P1 | Not started | | | | Current password or fresh session required | |
-| AUTH-08 | Short-lived access token, rotating refresh token, session list, revocation, logout (I) | P0 | Not started | | | | Reuse of a rotated token revokes the session | |
-| AUTH-09 | Login throttling and temporary lockout (I) | P0 | Not started | | | | Per IP and per identifier | |
-| AUTH-10 | TOTP second factor, mandatory for staff (I) | P0 | Not started | | | | Secret encrypted at rest; recovery codes hashed | |
-| AUTH-11 | Profile: view and edit name and phone; phone verification by code (R) | P1 | Not started | | | | Email change not self-service | |
+| AUTH-01 | Register with full name, email, password; consent to terms (R) | P0 | Verified | api/auth/auth.service.ts, auth.controller.ts, dto.ts, password.ts; web/components/auth/auth-forms.tsx | auth.int-spec.ts, password.spec.ts; e2e journey.spec.ts, negative.spec.ts | Pass (U, I, E-ci, E-prod) | Argon2id; same answer for new and existing addresses; SF-01, SF-09 | |
+| AUTH-02 | Email verification by one-time code (I) | P0 | Verified | api/auth/auth.service.ts (`verifyEmail`, `sendCode`) | auth.int-spec.ts; e2e journey.spec.ts | Pass (I, E-ci, E-prod) | Code and registration password both required; keyed hash; 10 minutes; 5 guesses per code and 15 a day; SF-05, SF-11, SF-13 | Daily guess cap can be used to pause code sign-in for an address for a day (SF-11, accepted) |
+| AUTH-03 | Sign in with email and password (R) | P0 | Verified | api/auth/auth.service.ts (`login`) | auth.int-spec.ts; e2e auth.spec.ts | Pass (I, E-ci, E-prod) | Generic failure; dummy hash for unknown accounts; atomic lock counter (SF-04, SF-07, SF-10, SF-12) | |
+| AUTH-04 | Sign in with a one-time code sent to email or phone (R) | P1 | Verified | api/auth/auth.service.ts (`requestLoginCode`, `loginWithCode`) | auth.int-spec.ts; e2e auth.spec.ts | Pass (I, E-ci, E-prod) — log driver only | 60-second resend cool-down; only a verified phone receives codes; SF-25 | Delivery through a real email or SMS provider has never run (see CUS-02) |
+| AUTH-05 | Sign in with Google, ID token verified server-side (R) | P1 | Blocked — needs a Google OAuth client id | api/auth/google.verifier.ts, auth.service.ts (`loginWithGoogle`); web/components/auth/google-button.tsx | auth.int-spec.ts (verifier replaced by a stub) | Pass (I) with the stub only | Signature, issuer, audience, expiry and verified email are checked by `google-auth-library`; an unverified local account loses its password before linking | The real verifier and the Google button have never been exercised |
+| AUTH-06 | Forgot / reset password by single-use emailed token (R) | P0 | Verified | api/auth/auth.service.ts (`forgotPassword`, `resetPassword`); web/components/auth/reset-password.tsx | auth.int-spec.ts; e2e auth.spec.ts | Pass (I, E-ci, E-prod) | Token hashed at rest, 30 minutes, in the URL fragment (SF-33); all sessions end | |
+| AUTH-07 | Change password; set a first password for Google/code accounts (R) | P1 | Verified | api/auth/auth.service.ts (`changePassword`, `assertStepUp`); web/components/account/security.tsx | auth.int-spec.ts | Pass (I) | Needs the current password, or an emailed code for accounts without one (SF-24); other sessions end | The account security screen has no browser test of its own |
+| AUTH-08 | Short-lived access token, rotating refresh token, session list, revocation, logout (I) | P0 | Verified | api/auth/auth.service.ts, auth.controller.ts, api/common/auth.guard.ts; web/lib/api.ts, web/components/auth/auth-provider.tsx | auth.int-spec.ts; e2e session-safety.spec.ts, auth.spec.ts | Pass (I, E-ci, E-prod) | Reuse of a rotated token ends the session; sign-in ends the browser's previous session (SF-39); SF-03, SF-37, SF-38 | Cross-tab locking of refresh is not done (stated in SF-39) |
+| AUTH-09 | Login throttling and temporary lockout (I) | P0 | Verified | api/auth/auth.service.ts (`reserveAttempt`), auth.controller.ts (`Sensitive`), api/app.module.ts | auth.int-spec.ts | Pass (I) | 10 requests a minute per address on sensitive routes; lock from 5 consecutive failures, 1 minute doubling to 1 hour | Limits are per API process (in-memory throttler); with several instances the effective limit multiplies |
+| AUTH-10 | TOTP second factor, mandatory for staff (I) | P0 | Verified | api/auth/totp.ts, auth.service.ts (`mfa*`), api/common/auth.guard.ts; web/app/admin/sign-in/page.tsx | totp.spec.ts, auth.int-spec.ts, admin.int-spec.ts; e2e admin/sign-in.spec.ts | Pass (U, I, E-ci, E-prod) | Secret encrypted at rest; recovery codes hashed, single use; separate lock; no replay (SF-02, SF-06) | |
+| AUTH-11 | Profile: name, marketing preference, phone with verification by code (R) | P1 | Verified | api/users/users.service.ts, users.controller.ts; web/components/account/profile.tsx | users.int-spec.ts; e2e responsive/pages.spec.ts (layout only) | Pass (I, E-ci, E-prod) | Phone change needs step-up confirmation, ends other sessions, is audited and announced by email (SF-21, SF-25). Email change is not self-service | Phone verification by a real SMS provider has never run |
 
 ## Catalogue and search (CAT)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| CAT-01 | Locations (city, airport, hotel, landmark) with search-as-you-type, excluding the chosen pickup (R) | P0 | Not started | | | | Public, rate-limited | |
-| CAT-02 | Vehicle types with seat ranges (R) | P0 | Not started | | | | | |
-| CAT-03 | Search one-way and round trip (R) | P0 | Not started | | | | Input validation on dates and ids | |
-| CAT-04 | Search self-drive by pickup location and period (R) | P0 | Not started | | | | | |
-| CAT-05 | Search vehicle-based tour packages by city and package (R) | P0 | Not started | | | | | |
-| CAT-06 | Search hourly rental by city and plan (R) | P0 | Not started | | | | | |
-| CAT-07 | Results: engine filter, year and price sorts, supplier, inclusion badges, discounted price, pagination (R) | P0 | Not started | | | | | |
-| CAT-08 | Vehicle information: gallery, specification, cost breakdown, inclusions/exclusions, cancellation conditions (R) | P0 | Not started | | | | | |
-| CAT-09 | Hot deals: fixed route, time window, fixed price; home carousel, listing, route chips (R) | P1 | Not started | | | | | |
-| CAT-11 | Multi-city shows a contact prompt (R) | P2 | Not started | | | | | |
-| CAT-12 | Search state carried in the URL (R) | P0 | Not started | | | | | |
-| CAT-13 | Only ACTIVE vehicles of active suppliers appear in search (I) | P0 | Not started | | | | | |
+| CAT-01 | Locations (city, airport, hotel, landmark) with search-as-you-type, excluding the chosen pickup (R) | P0 | Verified | api/catalog/catalog.service.ts, catalog.controller.ts; web/components/ui/location-autocomplete.tsx | bookings.int-spec.ts, hardening.int-spec.ts; e2e journey.spec.ts | Pass (I, E-ci, E-prod) | Public; default rate limit | |
+| CAT-02 | Vehicle types with seat ranges (R) | P0 | Verified | api/catalog/catalog.service.ts, api/admin/manage.catalog.service.ts | manage-catalog.int-spec.ts; e2e services.spec.ts | Pass (I, E-ci, E-prod) | | The public `GET /vehicle-types` route is exercised only through the web app in browser tests |
+| CAT-03 | Search one-way and round trip (R) | P0 | Verified | api/search/search.service.ts, quote.service.ts; web/components/search/search-card.tsx, search-results.tsx | bookings.int-spec.ts; e2e journey.spec.ts, services.spec.ts, negative.spec.ts | Pass (I, E-ci, E-prod) | Dates and ids validated; pickup at least `minLeadMinutes` ahead | Each search prices up to 500 candidate vehicles in memory before paging; fine for the seed catalogue, unmeasured for a large fleet |
+| CAT-04 | Search self-drive by pickup location and period (R) | P0 | Verified | api/search/quote.service.ts | bookings.int-spec.ts; e2e services.spec.ts | Pass (I, E-ci, E-prod) | | |
+| CAT-05 | Search vehicle-based tour packages by city and package (R) | P0 | Verified | api/search/quote.service.ts, api/catalog/catalog.service.ts | bookings.int-spec.ts; e2e services.spec.ts | Pass (I, E-ci, E-prod) | | Per-person tours not built (G-1) |
+| CAT-06 | Search hourly rental by city and plan (R) | P0 | Verified | api/search/quote.service.ts; web/components/home/hourly.tsx | bookings.int-spec.ts; e2e services.spec.ts | Pass (I, E-ci, E-prod) | | |
+| CAT-07 | Results: engine filter, year and price sorts, supplier, inclusion badges, discounted price, pagination (R) | P0 | Verified | api/search/search.service.ts; web/components/search/filters.tsx, vehicle-card.tsx | bookings.int-spec.ts; e2e search-filters.spec.ts, responsive/pages.spec.ts | Pass (I, E-ci, E-prod) | | Filter and sort are tested; which of the purely visual details (supplier logo, badges, struck-through price) are asserted was not traced test by test |
+| CAT-08 | Vehicle information: gallery, specification, cost breakdown, inclusions/exclusions, cancellation conditions (R) | P0 | Verified | web/components/search/vehicle-card.tsx; api/catalog/views.ts | e2e responsive/pages.spec.ts ("vehicle information dialog"), a11y.spec.ts | Pass (E-ci, E-prod) | | The tests check that the dialog fits and has no serious accessibility violation, not the content of each tab. The seed creates no vehicle photos, so seeded vehicles show a stand-in drawing |
+| CAT-09 | Hot deals: fixed route, time window, fixed price; home carousel, listing, route chips (R) | P1 | Verified | api/catalog/catalog.service.ts, api/bookings/bookings.service.ts; web/components/search/hot-deals-list.tsx, web/components/home/hot-deals.tsx | bookings.int-spec.ts, hardening.int-spec.ts; e2e services.spec.ts | Pass (I, E-ci, E-prod) | A withdrawn deal cannot be held or confirmed (SF-31) | |
+| CAT-11 | Multi-city shows a contact prompt (R) | P2 | Implemented | web/components/search/search-card.tsx | none | Not tested | | No automated test |
+| CAT-12 | Search state carried in the URL (R) | P0 | Verified | web/lib/search.ts, web/components/search/search-results.tsx | e2e search-filters.spec.ts, negative.spec.ts | Pass (E-ci, E-prod) | The server re-validates everything the URL carries | |
+| CAT-13 | Only ACTIVE vehicles of active suppliers appear in search (I) | P0 | Verified | api/search/search.service.ts | bookings.int-spec.ts, admin.int-spec.ts; e2e admin/journey.spec.ts | Pass (I, E-ci, E-prod) | | Approving a vehicle's paperwork has no effect on listing; activation is a separate manual step |
 
 ## Booking engine (BKG)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| BKG-01 | Selecting a vehicle creates a hold with an expiry and a countdown (R) | P0 | Not started | | | | Authenticated; idempotency key | |
-| BKG-02 | No two overlapping active allocations per vehicle, enforced in the database (I) | P0 | Not started | | | | Race condition control | |
-| BKG-03 | Expired holds release the vehicle automatically (I) | P0 | Not started | | | | | |
-| BKG-04 | Price quote computed and re-verified on the server; breakdown and snapshot stored (R) | P0 | Not started | | | | Client prices never trusted | |
-| BKG-05 | Trips of up to 4 days priced as a lump sum; longer per day (S) | P1 | Not started | | | | | Boundary per G-3 |
-| BKG-06 | Checkout captures contact, pickup point, drop-off point, optional flight number, notes (R/S) | P0 | Not started | | | | Output escaped; length limits | |
-| BKG-07 | Promo code validation and application (R) | P1 | Not started | | | | Usage limits enforced atomically | |
-| BKG-08 | Estimated arrival time from route duration (R) | P2 | Not started | | | | | |
-| BKG-09 | State machine with audited transitions (I) | P0 | Not started | | | | Transitions restricted by role | |
-| BKG-10 | Customer cancellation with refund from the published policy (S) | P0 | Not started | | | | Owner-only; idempotent | 48–24h tier per G-2 |
-| BKG-12 | Passenger count must not exceed capacity (I) | P1 | Not started | | | | | |
-| BKG-13 | Self-drive needs an approved driving licence before confirmation (S) | P1 | Not started | | | | | |
-| BKG-14 | Booking history with cancelled toggle; booking detail with payment status and driver details (R/S) | P0 | Not started | | | | Object-level authorisation | |
-| BKG-15 | Unique, non-guessable booking references (I) | P0 | Not started | | | | | |
-| BKG-16 | Availability blocks per vehicle (maintenance, private use) respected by search and holds (I) | P1 | Not started | | | | | |
+| BKG-01 | Selecting a vehicle creates a hold with an expiry and a countdown (R) | P0 | Verified | api/bookings/bookings.service.ts (`createHold`), bookings.controller.ts; web/lib/use-hold.ts, web/components/checkout/checkout.tsx | bookings.int-spec.ts; e2e journey.spec.ts, negative.spec.ts | Pass (I, E-ci, E-prod) | Signed-in only; idempotency key; at most two open holds per customer; unpaid bookings capped (SF-15, SF-20) | |
+| BKG-02 | No two overlapping active allocations per vehicle, enforced in the database (I) | P0 | Verified | api/prisma migration `…062442_init` (exclusion constraint); api/bookings/bookings.service.ts; api/common/errors.filter.ts | bookings.int-spec.ts; e2e negative.spec.ts | Pass (I, E-ci, E-prod) | Race control by the database plus a per-vehicle advisory lock; pricing on the transaction's connection (SF-49) | Also measured once by hand with `load/hold-contention.mjs` on one laptop: one winner per round |
+| BKG-03 | Expired holds release the vehicle automatically (I) | P0 | Verified | api/bookings/bookings.service.ts (`releaseExpired`, job every 20 s) | bookings.int-spec.ts, payments.int-spec.ts; e2e negative.spec.ts | Pass (I, E-ci, E-prod) | A booking with a payment still open at the gateway is not expired by the timer | A hold that has just run out shows as "reserved" in the customer's view for up to 20 s until the job marks it; search and new holds already ignore it |
+| BKG-04 | Price quote computed and re-verified on the server; breakdown and snapshot stored (R) | P0 | Verified | api/pricing/pricing.ts, api/search/quote.service.ts | pricing.spec.ts, bookings.int-spec.ts, payments.int-spec.ts | Pass (U, I) | Client prices are never read | |
+| BKG-05 | Trips of up to 4 days priced as a lump sum; longer per day (S) | P1 | Verified | api/pricing/pricing.ts (`transportCost`); setting `lumpSumMaxDays` | pricing.spec.ts | Pass (U) | | The boundary (exactly 5 days) is the owner's decision G-3 |
+| BKG-06 | Checkout captures contact, pickup point, drop-off point, optional flight number, notes (R/S) | P0 | Verified | api/bookings/bookings.controller.ts (`ConfirmDto`); web/components/checkout/checkout.tsx | bookings.int-spec.ts; e2e journey.spec.ts, services.spec.ts | Pass (I, E-ci, E-prod) | Length limits and patterns on every field; React escapes output | No test sends a flight number |
+| BKG-07 | Promo code validation and application (R) | P1 | Verified | api/promotions/promotions.service.ts, api/bookings/bookings.service.ts (`applyPromo`) | bookings.int-spec.ts, manage-promotions.int-spec.ts; e2e negative.spec.ts, admin/settings-promotions-content.spec.ts | Pass (I, E-ci, E-prod) | Usage limits enforced under a row lock; one message for every invalid reason; SF-14 | |
+| BKG-08 | Estimated arrival time from route duration (R) | P2 | Verified | api/search/quote.service.ts (`etaAt`); web/components/checkout/checkout.tsx | bookings.int-spec.ts | Pass (I) | | Shown at checkout; no browser assertion on it |
+| BKG-09 | State machine with audited transitions (I) | P0 | Verified | api/bookings/state.ts, bookings.service.ts (`close`), api/admin/operations.service.ts | booking-rules.spec.ts, bookings.int-spec.ts, admin.int-spec.ts | Pass (U, I) | Every move goes through `canTransition`; every change writes a `BookingEvent`, staff actions also an audit entry | |
+| BKG-10 | Customer cancellation with refund from the published policy (S) | P0 | Verified | api/bookings/cancellation.ts, bookings.service.ts (`cancelOwn`) | booking-rules.spec.ts, bookings.int-spec.ts, payments.int-spec.ts; e2e journey.spec.ts | Pass (U, I, E-ci, E-prod) | Owner only; repeat cancellation refused; refund is a request that staff approve | The 48–24 hour tier is the owner's decision G-2 |
+| BKG-12 | Passenger count must not exceed capacity (I) | P1 | Verified | api/bookings/bookings.service.ts (`confirm`) | bookings.int-spec.ts | Pass (I) | | |
+| BKG-13 | Self-drive needs an approved driving licence before confirmation (S) | P1 | Verified | api/bookings/bookings.service.ts (`confirm`), api/admin/operations.service.ts (`reviewDocument`) | bookings.int-spec.ts, admin.int-spec.ts; e2e services.spec.ts, admin/verification.spec.ts | Pass (I, E-ci, E-prod) | A licence without a recorded future expiry does not count (SF-29, SF-30) | |
+| BKG-14 | Booking history with cancelled toggle; booking detail with payment status and driver details (R/S) | P0 | Verified | api/bookings/bookings.service.ts (`listOwn`, `view`); web/components/account/bookings-list.tsx, booking-detail.tsx | bookings.int-spec.ts, hardening.int-spec.ts; e2e journey.spec.ts, negative.spec.ts, responsive/pages.spec.ts | Pass (I, E-ci, E-prod) | Another customer's booking answers 404; driver contact appears only once confirmed | |
+| BKG-15 | Unique, non-guessable booking references (I) | P0 | Implemented | api/common/crypto.ts (`bookingReference`); unique index on `Booking.reference` | none aimed at it | Not tested directly | 10 characters from a 32-letter alphabet, from the system random source | No test of the format or of a collision retry; a collision would surface as a 409 on hold creation |
+| BKG-16 | Availability blocks per vehicle respected by search and holds (I) | P1 | Verified | api/admin/fleet.service.ts (`addBlock`, `calendar`) | admin.int-spec.ts; e2e admin/journey.spec.ts | Pass (I, E-ci, E-prod) | Same exclusion constraint as bookings | |
 
 ## Payments (PAY)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| PAY-01 | Methods: cash, ConnectIPS, card behind an interface (R) | P0 | Not started | | | | No card data stored | Card needs a bank gateway |
-| PAY-02 | Pay in full or pay a configurable advance (S) | P1 | Not started | | | | Amount derived on the server | Percentage per G-4 |
-| PAY-03 | ConnectIPS: signed request, return handling, server-side validation of amount and status (I) | P0 | Not started | | | | Signature; amount and currency check | Needs UAT credentials to verify |
-| PAY-04 | Idempotent payment creation and verification; duplicate callbacks harmless (I) | P0 | Not started | | | | Replay protection | |
-| PAY-05 | Failed or abandoned payment leaves the booking unpaid and releases it on expiry (I) | P0 | Not started | | | | | |
-| PAY-06 | Cash collection recorded by staff (I) | P1 | Not started | | | | Permission-gated, audited | |
-| PAY-07 | Refund requests from cancellations; staff approve and record settlement (S) | P0 | Not started | | | | Capped at captured amount; finance permission | |
-| PAY-08 | Payment ledger with reconciliation status and audit trail (I) | P1 | Not started | | | | | |
+| PAY-01 | Methods: cash, ConnectIPS, card behind an interface (R) | P0 | Blocked — card needs a bank gateway (G-5); ConnectIPS needs UAT credentials | api/payments/*, api/bookings/bookings.service.ts (`onlineMethods`) | bookings.int-spec.ts, payments.int-spec.ts | Pass (I) for cash and simulated ConnectIPS | No card data is accepted anywhere; `CARD` is refused at confirmation | Card: enum value only, never offered. ConnectIPS: see PAY-03 |
+| PAY-02 | Pay in full or pay a configurable advance (S) | P1 | Verified | api/pricing/pricing.ts (`amountDueNow`); setting `advancePercent` | pricing.spec.ts, payments.int-spec.ts | Pass (U, I) | The amount is derived on the server | Percentage is the owner's decision G-4 (default 20) |
+| PAY-03 | ConnectIPS: signed request, return handling, server-side validation of amount and status (I) | P0 | Blocked — needs ConnectIPS UAT merchant id, app id, app name, password and signing key | api/payments/connectips.ts, payments.service.ts, simulator.service.ts; web/components/payment/payment-return.tsx | connectips.spec.ts, payments.int-spec.ts; e2e journey.spec.ts, negative.spec.ts | Pass (U, I, E-ci, E-prod) against the local simulator only | RSA-SHA256 signature; the browser's return is ignored and the gateway is asked; amount must match | Never run against the bank. Field names and the validation response format are taken from the published format and must be confirmed during UAT onboarding (comment at the top of `connectips.ts`) |
+| PAY-04 | Idempotent payment creation and verification; duplicate callbacks harmless (I) | P0 | Verified | api/payments/payments.service.ts (`start`, `settle`) | payments.int-spec.ts | Pass (I), simulator | Booking and payment rows locked in a fixed order; SF-18 | |
+| PAY-05 | Failed or abandoned payment leaves the booking unpaid and releases it on expiry (I) | P0 | Verified | api/payments/payments.service.ts (`reverifyOpen`), api/bookings/bookings.service.ts | payments.int-spec.ts; e2e negative.spec.ts | Pass (I, E-ci, E-prod), simulator | Only a confirmed success is final; a late success is credited or refunded in full (SF-17); five attempts per booking (SF-19) | |
+| PAY-06 | Cash collection recorded by staff (I) | P1 | Verified | api/admin/operations.service.ts (`recordCash`) | admin.int-spec.ts; e2e admin/journey.spec.ts, admin/negative.spec.ts | Pass (I, E-ci, E-prod) | `payments.record`; idempotency key; never above the balance; not on one's own booking (SF-27) | |
+| PAY-07 | Refund requests from cancellations; staff approve and record settlement (S) | P0 | Verified | api/admin/operations.service.ts (`decideRefund`, `settleRefund`), api/bookings/bookings.service.ts (`close`) | admin.int-spec.ts, payments.int-spec.ts; e2e admin/refunds.spec.ts | Pass (I, E-ci, E-prod) | `refunds.decide`; two-person rule; capped at what was paid (also a database check) | Settlement records a manual transfer; there is no gateway refund call. One person may both approve and settle (owner decision, SF-27) |
+| PAY-08 | Payment ledger with reconciliation status and audit trail (I) | P1 | Verified | api/admin/operations.service.ts (`payments`, `reconcile`) | admin.int-spec.ts; e2e admin/journey.spec.ts, admin/negative.spec.ts | Pass (I, E-ci, E-prod) | `payments.reconcile`; not by whoever recorded the cash or by the payer (SF-27, SF-30) | |
 
 ## Customer extras (CUS)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| CUS-01 | In-app notifications with unread count (R) | P1 | Not started | | | | Owner-only | |
-| CUS-02 | Email and SMS notifications for booking events (S) | P1 | Not started | | | | No secrets or codes in logs | Needs SMTP and SMS credentials for live delivery |
-| CUS-03 | Newsletter subscription (R) | P2 | Not started | | | | Rate-limited | |
-| CUS-04 | Driving licence / ID upload and verification status (S) | P1 | Not started | | | | Type by magic bytes; private storage | |
-| CUS-06 | Content pages: how it works, terms, privacy, FAQ, about, contact (R) | P1 | Not started | | | | Sanitised rendering | |
+| CUS-01 | In-app notifications with unread count (R) | P1 | Implemented | api/notifications/notifications.service.ts, notifications.controller.ts; web/components/account/notifications.tsx | admin.int-spec.ts asserts that notices are created; nothing calls the list or read routes | Partly tested | Queries are filtered by the session's user id | The three notification routes and the notifications screen have no test of their own |
+| CUS-02 | Email and SMS notifications for booking events (S) | P1 | Blocked — needs SMTP credentials and an SMS provider | api/notifications/notifications.service.ts, drivers.ts | auth.int-spec.ts, admin.int-spec.ts, jobs.int-spec.ts (log driver) | Pass (I) with the log driver only | Sensitive bodies encrypted at rest for real providers and erased after sending (SF-08) | The SMTP and HTTP SMS drivers have never sent a message. The SMS driver's field names are a guess until a provider is chosen (`drivers.ts`) |
+| CUS-03 | Newsletter subscription (R) | P2 | Verified | api/content/content.service.ts; web/components/home/newsletter.tsx | content.int-spec.ts | Pass (I) | 5 requests a minute; same answer whether or not subscribed | Nothing sends a newsletter; this only collects addresses |
+| CUS-04 | Driving licence / ID upload and verification status (S) | P1 | Verified | api/users/users.service.ts, api/storage/storage.service.ts, files.controller.ts; web/components/account/profile.tsx | users.int-spec.ts, storage.spec.ts; e2e negative.spec.ts, admin/verification.spec.ts | Pass (U, I, E-ci, E-prod) | Type from content; 5 MB; private; owner or reviewing staff only; SF-40 | |
+| CUS-06 | Content pages: how it works, terms, privacy, FAQ, about, contact (R) | P1 | Verified | api/content/*; web/app/{about,contact,faq,how-it-works,privacy,terms,[slug]}/page.tsx, web/lib/markdown.tsx, web/content/fallback.ts | content.int-spec.ts; e2e admin/settings-promotions-content.spec.ts, security-headers.spec.ts | Pass (I, E-ci, E-prod) | Markdown is rendered by the web app's own renderer; HTML in a page is shown as text | The built-in page text was written for this project and has not been reviewed by the owner or a lawyer; terms and privacy need that before real use |
 
-## Administration (ADM)
+## Administration API and behaviour (ADM)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| ADM-01 | Dashboard: booking, revenue, vehicle and customer statistics; pending bookings; recent activity | P1 | Not started | | | | Staff + MFA | |
-| ADM-02 | Customers: search, view, suspend/reactivate, booking history; staff accounts and role assignment | P0 | Not started | | | | Role changes super-admin only, audited | |
-| ADM-03 | Suppliers: create, edit, logo, activate/deactivate | P0 | Not started | | | | | |
-| ADM-04 | Vehicles: create, edit, deactivate, images, specifications, pricing overrides, availability blocks | P0 | Not started | | | | Upload validation | |
-| ADM-05 | Bookings: list, filter, detail, approve/reject, status updates, driver assignment, cancel with reason | P0 | Not started | | | | Transitions audited | |
-| ADM-06 | Drivers: create, edit, licence details, activate/deactivate | P1 | Not started | | | | | |
-| ADM-07 | Payments: records, transaction references, reconciliation | P1 | Not started | | | | Finance permission | |
-| ADM-08 | Refunds: approve, reject, record settlement | P0 | Not started | | | | Finance permission; audited | |
-| ADM-09 | Promotions: create, validity, usage limits, eligibility, usage tracking | P1 | Not started | | | | | |
-| ADM-10 | Hot deals: create, cancel | P1 | Not started | | | | | |
-| ADM-11 | Tour packages and hourly plans with prices per vehicle type | P0 | Not started | | | | | |
-| ADM-13 | Vehicle categories, locations, routes and route fares | P0 | Not started | | | | | |
-| ADM-14 | Content pages and FAQs | P1 | Not started | | | | Sanitised Markdown | |
-| ADM-16 | Audit log viewer | P1 | Not started | | | | Read-only | |
-| ADM-17 | Settings: hold minutes, advance percentage, cancellation tiers | P1 | Not started | | | | Super-admin only, audited | |
-| ADM-18 | Role-based permissions enforced on every admin route | P0 | Not started | | | | Deny by default | |
-| ADM-19 | Reports: bookings and revenue, CSV export | P1 | Not started | | | | CSV injection guarded | |
-| ADM-21 | Customer verification review: approve or reject identity documents | P1 | Not started | | | | Document access audited | |
+| ADM-01 | Dashboard: booking, revenue, vehicle and customer statistics; pending bookings; recent activity | P1 | Verified | api/admin/manage.dashboard.service.ts; web/app/admin/(panel)/page.tsx | manage-platform.int-spec.ts; e2e admin/responsive/admin-pages.spec.ts | Pass (I, E-ci, E-prod) | Revenue only with `reports.view`; recent audit only with `audit.view` (SF-32) | The summary has no customer statistics (no customer count) |
+| ADM-02 | Customers: search, view, suspend/reactivate, booking history; staff accounts and role assignment | P0 | Verified | api/admin/manage.users.service.ts, manage.users.controller.ts; web/app/admin/(panel)/users/ | manage-users.int-spec.ts; e2e admin/roles.spec.ts, admin/invitations.spec.ts | Pass (I, E-ci, E-prod) | Role changes and staff suspension need `users.roles` (super admin); sessions end on any change of standing; the last super admin is protected | The user detail shows booking counts, not a booking list |
+| ADM-03 | Suppliers: create, edit, logo, activate/deactivate | P0 | Verified | api/admin/fleet.service.ts; web/app/admin/(panel)/fleet/suppliers/page.tsx | admin.int-spec.ts, admin-gaps.int-spec.ts | Pass (I) | `suppliers.manage`; logo must be a real image | The suppliers screen is only opened by the navigation test |
+| ADM-04 | Vehicles: create, edit, deactivate, images, specifications, pricing overrides, availability blocks | P0 | Verified | api/admin/fleet.service.ts, fleet.controller.ts; web/app/admin/(panel)/fleet/vehicles/, web/components/admin/vehicle-form.tsx | admin.int-spec.ts, admin-gaps.int-spec.ts; e2e admin/journey.spec.ts | Pass (I, E-ci, E-prod) | Rate and discount also need `pricing.manage` (SF-26) | |
+| ADM-05 | Bookings: list, filter, detail, approve/reject, status updates, driver assignment, cancel with reason | P0 | Verified | api/admin/operations.service.ts, operations.controller.ts; web/app/admin/(panel)/bookings/ | admin.int-spec.ts; e2e admin/journey.spec.ts, admin/negative.spec.ts, admin/refunds.spec.ts | Pass (I, E-ci, E-prod) | Every action is audited and runs under the booking's row lock | Double-clicking "Approve" closes the confirmation dialog without acting (LIVE_PROGRESS.md); the browser test only checks that it never acts twice |
+| ADM-06 | Drivers: create, edit, licence details, activate/deactivate | P1 | Verified | api/admin/fleet.service.ts; web/app/admin/(panel)/fleet/drivers/page.tsx | admin.int-spec.ts, admin-gaps.int-spec.ts; e2e admin/journey.spec.ts | Pass (I, E-ci, E-prod) | A driver cannot be on two trips at once, or assigned with an expired licence | |
+| ADM-07 | Payments: records, transaction references, reconciliation | P1 | Verified | api/admin/operations.service.ts; web/app/admin/(panel)/finance/payments/page.tsx | admin.int-spec.ts; e2e admin/journey.spec.ts, admin/negative.spec.ts | Pass (I, E-ci, E-prod) | See PAY-08 | |
+| ADM-08 | Refunds: approve, reject, record settlement | P0 | Verified | api/admin/operations.service.ts; web/app/admin/(panel)/finance/refunds/page.tsx | admin.int-spec.ts; e2e admin/refunds.spec.ts | Pass (I, E-ci, E-prod) | See PAY-07 | When staff cancelled the booking, a declined refund notifies the staff member who requested it, not the customer (read in `decideRefund`; not confirmed by a test) |
+| ADM-09 | Promotions: create, validity, usage limits, eligibility, usage tracking | P1 | Verified | api/admin/manage.promotions.service.ts; web/app/admin/(panel)/promotions/page.tsx | manage-promotions.int-spec.ts; e2e admin/settings-promotions-content.spec.ts | Pass (I, E-ci, E-prod) | Code and type are fixed once redeemed | |
+| ADM-10 | Hot deals: create, cancel | P1 | Verified | api/admin/manage.catalog.service.ts | manage-catalog.int-spec.ts, bookings.int-spec.ts | Pass (I) | Creating one needs `pricing.manage` as well | The hot-deals admin screen is only opened by the navigation test |
+| ADM-11 | Tour packages and hourly plans with prices per vehicle type | P0 | Verified | api/admin/manage.catalog.service.ts | manage-catalog.int-spec.ts | Pass (I) | Prices need `pricing.manage` | Admin screens only opened by the navigation test; some update bodies answer 500 instead of 400 to `null` |
+| ADM-13 | Vehicle categories, locations, routes and route fares | P0 | Verified | api/admin/manage.catalog.service.ts | manage-catalog.int-spec.ts | Pass (I) | | Same two limits as ADM-11 |
+| ADM-14 | Content pages and FAQs | P1 | Verified | api/content/content.service.ts; web/app/admin/(panel)/content/ | content.int-spec.ts; e2e admin/settings-promotions-content.spec.ts | Pass (I, E-ci, E-prod) | Pages are drafts until published; HTML is shown as text | FAQ and newsletter screens only opened by the navigation test |
+| ADM-16 | Audit log viewer | P1 | Verified | api/admin/manage.audit.service.ts; web/app/admin/(panel)/audit/page.tsx | manage-platform.int-spec.ts, hardening.int-spec.ts; e2e admin/journey.spec.ts | Pass (I, E-ci, E-prod) | Read-only route; database trigger refuses UPDATE and DELETE | The table owner can drop the trigger (SF-42) |
+| ADM-17 | Settings: hold minutes, advance percentage, cancellation tiers and the other business rules | P1 | Verified | api/settings/settings.service.ts, api/admin/manage.settings.service.ts; web/app/admin/(panel)/settings/page.tsx | settings.service.spec.ts, manage-platform.int-spec.ts, hardening.int-spec.ts; e2e admin/settings-promotions-content.spec.ts | Pass (U, I, E-ci, E-prod) | `settings.manage` (super admin); change and audit entry commit together | Another API instance may serve the old values for up to 2 seconds |
+| ADM-18 | Role-based permissions enforced on every admin route | P0 | Verified | api/rbac/permissions.ts, api/common/auth.guard.ts, decorators.ts | admin.int-spec.ts, manage-authz.int-spec.ts, admin-gaps.int-spec.ts; e2e admin/roles.spec.ts | Pass (I, E-ci, E-prod) | Deny by default; each matrix test also checks that it lists every route the controllers declare | |
+| ADM-19 | Reports: bookings and revenue, top routes, vehicle utilisation, CSV export | P1 | Verified | api/admin/manage.reports.service.ts, manage.util.ts; web/app/admin/(panel)/reports/page.tsx | manage-platform.int-spec.ts; e2e admin/journey.spec.ts, admin/negative.spec.ts | Pass (I, E-ci, E-prod) | Formula cells neutralised; the download sends the session in a header, never in the address | |
+| ADM-21 | Customer verification review: approve or reject identity documents | P1 | Verified | api/admin/operations.service.ts (`reviewDocument`); web/app/admin/(panel)/verification/page.tsx | admin.int-spec.ts; e2e admin/verification.spec.ts | Pass (I, E-ci, E-prod) | Own documents cannot be reviewed (SF-28); a licence needs an expiry entered by the reviewer (SF-30) | Opening a customer's document is not itself written to the audit log; only the decision is |
+| ADM-22 | Vehicle documents: upload, review queue, approve or reject (I) | P1 | Verified | api/admin/fleet.service.ts, fleet.controller.ts, api/storage/files.controller.ts; migration `…100000_vehicle_document_review`; web/components/admin/vehicle-docs.tsx | admin-gaps.int-spec.ts | Pass (I) | Private files, readable only with `vehicles.view`; the uploader cannot approve (SF-50) | No delete route. Approval has no effect on whether the vehicle is listed. The screen has no browser test |
+| ADM-23 | Staff invitations: create staff, single-use 72-hour link, re-send (I) | P1 | Verified | api/auth/auth.service.ts (`issueStaffInvite`, `acceptStaffInvite`), api/admin/manage.users.service.ts; web/app/admin/accept-invite/page.tsx | manage-users.int-spec.ts; e2e admin/invitations.spec.ts | Pass (I, E-ci, E-prod) | Token hashed at rest, carried in the URL fragment; cancelled by any change in the account's standing (SF-43, SF-45) | No test aimed at an invitation used after the account was already set up (stated in SF-45). Real email delivery blocked as CUS-02 |
+| ADM-24 | Driver picker for staff who run bookings without the drivers permission (I) | P2 | Verified | api/admin/operations.service.ts (`assignableDrivers`) | admin-gaps.int-spec.ts | Pass (I) | Returns only the fields the picker shows | |
+
+## Admin dashboard screens (UI)
+
+The screens are in `apps/web/src/app/admin/`. "Navigation test only" means the screen is
+opened by `e2e/tests/admin/roles.spec.ts` (right items shown, no-access state for other
+roles) but nothing in it is operated by a browser test.
+
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
+|---|---|---|---|---|---|---|---|---|
+| UI-01 | Staff sign-in, second-factor enrolment and verification, recovery codes | P0 | Verified | web/app/admin/sign-in/page.tsx, web/components/admin/session.tsx | e2e admin/sign-in.spec.ts, admin/responsive/admin-pages.spec.ts | Pass (E-ci, E-prod) | Redirect target normalised and held to `/admin` (SF-48); a customer session is not let in | SF-48 has no test aimed at hostile redirect values |
+| UI-02 | Navigation by permission; no-access state | P0 | Verified | web/components/admin/nav.ts, shell.tsx | e2e admin/roles.spec.ts | Pass (E-ci, E-prod) | The menu is a convenience; the API enforces every permission | |
+| UI-03 | Dashboard, bookings list and detail with all booking actions | P0 | Verified | web/app/admin/(panel)/page.tsx, bookings/ | e2e admin/journey.spec.ts, admin/negative.spec.ts, admin/responsive/admin-pages.spec.ts | Pass (E-ci, E-prod) | Session expiry sends staff to sign-in and clears the screen | Double-click on "Approve" (see ADM-05) |
+| UI-04 | Fleet: vehicles (form, photos, fares, blocks), drivers, suppliers | P0 | Verified | web/app/admin/(panel)/fleet/, web/components/admin/vehicle-form.tsx | e2e admin/journey.spec.ts | Pass (E-ci, E-prod) | | Suppliers screen and the vehicle-documents panel: navigation test only |
+| UI-05 | Catalogue and pricing: locations, routes and fares, vehicle categories, hourly plans, tour packages, hot deals | P0 | Implemented | web/app/admin/(panel)/catalogue/ | e2e admin/roles.spec.ts (navigation test only) | Not operated by any test | | Six screens exercised by hand only (commit `ab281b8`) |
+| UI-06 | Finance: payments and reconciliation, refunds | P0 | Verified | web/app/admin/(panel)/finance/ | e2e admin/journey.spec.ts, admin/refunds.spec.ts, admin/negative.spec.ts | Pass (E-ci, E-prod) | Two-person rule shown and enforced | |
+| UI-07 | Verification queue for customer documents | P1 | Verified | web/app/admin/(panel)/verification/page.tsx | e2e admin/verification.spec.ts | Pass (E-ci, E-prod) | | |
+| UI-08 | Promotions, settings, content pages | P1 | Verified | web/app/admin/(panel)/promotions/, settings/, content/pages/ | e2e admin/settings-promotions-content.spec.ts | Pass (E-ci, E-prod) | | FAQs and newsletter screens: navigation test only |
+| UI-09 | Users, staff invitation and acceptance, reports, audit log | P1 | Verified | web/app/admin/(panel)/users/, reports/, audit/, web/app/admin/accept-invite/ | e2e admin/invitations.spec.ts, admin/journey.spec.ts, admin/negative.spec.ts | Pass (E-ci, E-prod) | | Suspend, role change and second-factor reset are tested through the API, not through these screens |
+| UI-10 | Admin screens at 390, 768 and 1280 px; no serious or critical axe violation | P1 | Verified | web/components/admin/shell.tsx | e2e admin/responsive/admin-pages.spec.ts | Pass (E-ci, E-prod) | | Covers sign-in, dashboard, bookings, booking detail, vehicle form, reports and the drawer; not every screen |
+| UI-11 | Customer site at 390, 768 and 1280 px; no serious or critical axe violation on key pages | P1 | Verified | web/components/** | e2e responsive/pages.spec.ts, a11y.spec.ts | Pass (E-ci, E-prod) | | axe finds only what can be detected automatically; no manual accessibility review or screen-reader test |
 
 ## Platform (OPS)
 
-| ID | Description | Priority | Status | Files | Tests | Result | Security notes | Remaining |
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
 |---|---|---|---|---|---|---|---|---|
-| OPS-01 | Background jobs: hold expiry, notification delivery, payment re-verification | P0 | Not started | | | | | |
-| OPS-02 | Health and readiness endpoints, structured logs with redaction, request ids | P0 | Not started | | | | | |
-| OPS-03 | OpenAPI documentation | P1 | Not started | | | | Disabled or protected outside development | |
-| OPS-04 | Container images, CI pipeline, migrations, backup and restore scripts | P1 | Not started | | | | Non-root containers | Docker not available locally |
-| OPS-05 | Staging deployment with smoke tests | P1 | Blocked | | | | Restricted access | No staging host or approval yet |
+| OPS-01 | Background jobs: hold expiry, notification delivery, payment re-verification, confirmation deadline, code purge | P0 | Verified | api/jobs/jobs.service.ts and the `registerRecurring` calls in bookings, payments, admin/operations, users | jobs.int-spec.ts, bookings.int-spec.ts, payments.int-spec.ts, admin.int-spec.ts, manage-users.int-spec.ts | Pass (I) | `FOR UPDATE SKIP LOCKED`; jobs enqueued in the caller's transaction | Recurring tasks run on every instance with the worker on; they are written to be safe to run concurrently, which is tested only for the queue itself |
+| OPS-02 | Health and readiness endpoints, structured logs with redaction, request ids | P0 | Verified | api/health/health.controller.ts, api/common/logging.ts, errors.filter.ts | logging.spec.ts, logging.int-spec.ts, jobs.int-spec.ts | Pass (U, I) | Bodies not logged; credential headers never logged; query values kept only from an allow-list (SF-44, SF-46) | No log shipping or error monitoring is set up |
+| OPS-03 | OpenAPI documentation | P1 | Implemented | api/main.ts | e2e security-headers.spec.ts checks it is not reachable through the web origin (production build only) | Pass (E-prod) for the exposure check; the document itself is not tested | Served only when `NODE_ENV=development` (SF-34, SF-47) | The proxy's own block on `/api/docs*` has never run |
+| OPS-04 | Container images for the API, migrations and web | P1 | Blocked — no Docker daemon on the development machine and no host | infra/Dockerfile.api, Dockerfile.web, docker-compose.staging.yml, docker-compose.connectips.yml, Caddyfile | none | Never built or run | Non-root user, read-only root filesystem, dropped capabilities are written into the files | Everything in DEPLOYMENT_STATUS.md under "Written but not verified" |
+| OPS-05 | Staging deployment with smoke tests | P1 | Blocked — no staging host, domain or approval | infra/*, .github/workflows/deploy-staging.yml | none | Not run | Allow-list and basic auth are configured in the proxy file | The deploy workflow is a skeleton that stops with an error by design |
+| OPS-06 | Continuous integration on GitHub (I) | P1 | Verified | .github/workflows/ci.yml | The workflow itself: lint, type-check, U, I, dependency audit, both builds, then the Playwright job | Green at `fe97c60` (run 51028902223) and at `1a68b9c` (run 51024851760) | Read-only token; no secrets; third-party actions pinned to commit SHAs | The first full run (at `99ac31b`) failed in the integration step and exposed SF-49 |
+| OPS-07 | Backup, restore and restore-drill scripts (I) | P1 | Implemented | infra/scripts/backup.sh, restore.sh, verify-restore.sh | none automated; run by hand locally | Drill passed locally against `sawari_dev` as a non-superuser role (DEPLOYMENT_STATUS.md) | The dump is never restored or checked as a superuser (SF-35) | Never run in a container or against a staging database. Uploaded files are not in the dump |
+| OPS-08 | Seed data (I) | P1 | Implemented | apps/api/prisma/seed.ts | used by the e2e global setup; no test of its own | Runs in every e2e run (E-ci, E-prod) | Refuses `NODE_ENV=production`; no built-in credentials | |
+| OPS-09 | S3-compatible storage driver (I) | P1 | Blocked — needs a bucket and keys to verify | api/storage/s3.blob-store.ts, storage.service.ts, api/config/env.ts | storage.spec.ts (AWS SDK mocked at the command level) | Pass (U) with the SDK mocked | Objects private, server-side encryption header, server-generated keys only | Never run against a real bucket or a MinIO instance |
+| OPS-10 | Public settings endpoint read by the website (I) | P1 | Verified | api/settings/settings.controller.ts, settings.service.ts; web/lib/settings.ts, settings.server.ts, web/components/settings-provider.tsx | settings.service.spec.ts, hardening.int-spec.ts; e2e admin/settings-promotions-content.spec.ts | Pass (U, I, E-ci, E-prod) | Exposes eight customer-facing values and nothing else | The website may show a changed setting up to 30 seconds late (its own cache); the API enforces the current value regardless |
+| OPS-11 | Audit log made append-only in the database (I) | P1 | Verified | migration `…090200_audit_log_append_only` | hardening.int-spec.ts | Pass (I) | UPDATE and DELETE refused for every role through a trigger | TRUNCATE is not blocked and the table owner can drop the trigger (SF-42) |
+| OPS-12 | Load scripts (I) | P2 | Implemented | load/search.mjs, hold-contention.mjs, lib.mjs | none automated | Run once by hand on one laptop (TEST_REPORT.md) | Need rate limiting off; never for production | No performance targets have been set |
+
+## End-to-end suites (E2E)
+
+| ID | Description | Priority | Status | Relevant files | Tests | Test result | Security implications | Remaining issues |
+|---|---|---|---|---|---|---|---|---|
+| E2E-01 | Customer suite: journey, other booking types, sign-in flows, negative cases, session safety, search filters, security headers | P0 | Verified | e2e/tests/*.spec.ts, e2e/support/ | the suite itself (9 files) | Pass (E-ci, E-prod) | Covers SF-37, SF-38, SF-39, SF-47 in a browser | The four production-build header and API-docs checks are skipped in development mode, so they have run only locally (E-prod), never on GitHub |
+| E2E-02 | Admin suite: sign-in, roles, journey, refunds, verification, invitations, settings/promotions/content, negative cases, responsive | P0 | Verified | e2e/tests/admin/**, e2e/support/admin.ts, staff.ts | the suite itself (9 files) | Pass (E-ci, E-prod) | | See UI rows for screens not operated |
+| E2E-03 | Cross-browser: the two journey files on Firefox and WebKit | P1 | Verified | e2e/playwright.config.ts (`CROSS_BROWSER`) | journey.spec.ts, admin/journey.spec.ts | Pass (E-ci): all four ran on GitHub at `fe97c60` | | Firefox does not launch on the development machine and has never run locally. WebKit cannot load a production build over plain http, so both browsers have only ever run against the development server. Everything else is Chromium only |
 
 ## Dropped on 2026-12-22 (see TECHNICAL_DECISIONS.md TD-10)
 

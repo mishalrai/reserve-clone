@@ -210,7 +210,9 @@ export class OperationsService implements OnModuleInit {
     const { confirmationDeadlineHours } = await this.settings.get();
     const now = new Date();
     const stale = await this.prisma.booking.findMany({
-      where: { status: 'PENDING_CONFIRMATION', OR: [{ updatedAt: { lt: new Date(now.getTime() - confirmationDeadlineHours * HOUR) } }, { pickupAt: { lte: now } }] },
+      // Counted from when the booking was made, not from its last change: assigning a driver or
+      // recording cash must not quietly restart the clock.
+      where: { status: 'PENDING_CONFIRMATION', OR: [{ createdAt: { lt: new Date(now.getTime() - confirmationDeadlineHours * HOUR) } }, { pickupAt: { lte: now } }] },
       select: { id: true },
       take: 100,
     });
@@ -322,7 +324,8 @@ export class OperationsService implements OnModuleInit {
       await tx.refund.update({ where: { id }, data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: actor.id, decisionNote: note } });
       await this.audit.log({ actor, action: approve ? 'refund.approved' : 'refund.rejected', targetType: 'Refund', targetId: id, meta: { amountPaisa: refund.amountPaisa, bookingId: refund.bookingId } }, tx);
       if (!approve) {
-        await this.notifications.notifyUser(refund.requestedById, { type: 'refund', title: 'Refund request declined', body: note!, data: { bookingId: refund.bookingId }, email: true }, tx).catch(() => undefined);
+        // The customer is the one who needs to know, whoever raised the request.
+        await this.notifications.notifyUser(booking.userId, { type: 'refund', title: 'Refund request declined', body: note!, data: { bookingId: refund.bookingId }, email: true }, tx);
       }
     });
   }

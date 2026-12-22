@@ -229,7 +229,7 @@ describe('hardening', () => {
       [
         'automatic release at the confirmation deadline',
         async (id) => {
-          await t.prisma.$executeRaw`UPDATE "Booking" SET "updatedAt" = timezone('UTC', now()) - interval '13 hours' WHERE "id" = ${id}`;
+          await t.prisma.$executeRaw`UPDATE "Booking" SET "createdAt" = timezone('UTC', now()) - interval '13 hours' WHERE "id" = ${id}`;
           await t.jobs.runRecurring();
           return 'REJECTED';
         },

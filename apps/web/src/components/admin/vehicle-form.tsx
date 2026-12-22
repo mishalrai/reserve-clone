@@ -113,6 +113,8 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: AdminVehicle; onSa
         for (const [key, value] of Object.entries(next)) {
           if (JSON.stringify(before[key]) !== JSON.stringify(value)) patch[key] = value;
         }
+        // An emptied colour is sent as null, which removes the stored value.
+        if (patch.color === '') patch.color = null;
         if (v.status !== vehicle.status && (v.status === 'ACTIVE' || v.status === 'INACTIVE')) patch.status = v.status;
         if (Object.keys(patch).length === 0) {
           setError('Nothing has changed.');

@@ -153,6 +153,87 @@ export async function resetTransactionalData(): Promise<void> {
   await query(`DELETE FROM "User" WHERE "email" LIKE 'e2e-%@example.test' AND "role" = 'CUSTOMER'`).catch(() => {
     // Rows that something else still refers to are left; emails are unique per run anyway.
   });
+  await resetAdminData();
+}
+
+/**
+ * What the admin tests create outside the booking tables: staff accounts, vehicles (plates
+ * `E2E-…`), drivers (licences `E2E-…`), promo codes (`E2E…`), content pages and the one setting
+ * they change. Each statement stands alone so one leftover reference cannot stop the others.
+ */
+async function resetAdminData(): Promise<void> {
+  const quiet = (sql: string) => query(sql).catch(() => undefined);
+  await quiet(`DELETE FROM "VehicleAllocation" WHERE "vehicleId" IN (SELECT "id" FROM "Vehicle" WHERE "plateNumber" LIKE 'E2E-%')`);
+  await quiet(`DELETE FROM "Vehicle" WHERE "plateNumber" LIKE 'E2E-%'`);
+  // Anything that could not be deleted must at least stay out of search results.
+  await quiet(`UPDATE "Vehicle" SET "status" = 'INACTIVE' WHERE "plateNumber" LIKE 'E2E-%'`);
+  await quiet(`DELETE FROM "Driver" WHERE "licenseNumber" LIKE 'E2E-%'`);
+  await quiet(`DELETE FROM "PromoRedemption" WHERE "promoCodeId" IN (SELECT "id" FROM "PromoCode" WHERE "code" LIKE 'E2E%')`);
+  await quiet(`DELETE FROM "PromoCode" WHERE "code" LIKE 'E2E%'`);
+  await quiet(`DELETE FROM "ContentPage" WHERE "slug" LIKE 'e2e-%' OR "slug" = 'contact'`);
+  await quiet(`DELETE FROM "UserDocument" WHERE "userId" IN (SELECT "id" FROM "User" WHERE "email" LIKE 'e2e-%@example.test')`);
+  await quiet(`DELETE FROM "User" WHERE "email" LIKE 'e2e-%@example.test' AND "role" <> 'CUSTOMER'`);
+  await quiet(`DELETE FROM "Setting" WHERE "key" = 'holdMinutes'`);
+}
+
+// ───────────── admin journeys ─────────────
+
+/** Every staff-invitation link emailed to an address, oldest first: `{origin}/admin/accept-invite#token=…`. */
+export async function inviteLinks(email: string): Promise<string[]> {
+  const rows = await query<{ body: string }>(
+    `SELECT "body" FROM "NotificationDelivery" WHERE "recipient" = $1 AND "subject" = 'Set up your staff account' ORDER BY "createdAt", "id"`,
+    [email.toLowerCase()],
+  );
+  return rows.map((r) => /(https?:\/\/\S+\/admin\/accept-invite#token=[A-Za-z0-9_-]+)/.exec(r.body)?.[1]).filter((l): l is string => !!l);
+}
+
+/** Waits until `count` invitations have been emailed to the address and returns the newest. */
+export async function lastInviteLink(email: string, count = 1): Promise<string> {
+  return until(async () => {
+    const links = await inviteLinks(email);
+    return links.length >= count ? links[links.length - 1]! : null;
+  }, `invitation ${count} to ${email}`);
+}
+
+/** Ends every session of an account, as an administrator suspending it or a session timing out would. */
+export async function revokeSessionsOfUser(userId: string): Promise<void> {
+  await query(`UPDATE "Session" SET "revokedAt" = (now() AT TIME ZONE 'UTC') WHERE "userId" = $1 AND "revokedAt" IS NULL`, [userId]);
+}
+
+/** Moves a booking's pickup time, as if the day of the trip had come. */
+export async function setPickupAt(bookingId: string, at: Date): Promise<void> {
+  await query(`UPDATE "Booking" SET "pickupAt" = ($2::timestamptz AT TIME ZONE 'UTC') WHERE "id" = $1`, [bookingId, at.toISOString()]);
+}
+
+/**
+ * Files a booking and its payments under another calendar day. Reports total everything made
+ * on a day, so a test that reads exact figures gives its booking a day nothing else uses.
+ */
+export async function fileUnderDay(bookingId: string, at: Date): Promise<void> {
+  await query(`UPDATE "Booking" SET "createdAt" = ($2::timestamptz AT TIME ZONE 'UTC') WHERE "id" = $1`, [bookingId, at.toISOString()]);
+  await query(`UPDATE "Payment" SET "createdAt" = ($2::timestamptz AT TIME ZONE 'UTC'), "verifiedAt" = ($2::timestamptz AT TIME ZONE 'UTC') WHERE "bookingId" = $1`, [bookingId, at.toISOString()]);
+}
+
+export async function auditActions(where: { targetId?: string; actorId?: string }): Promise<string[]> {
+  const rows = await query<{ action: string }>(
+    `SELECT "action" FROM "AuditLog" WHERE ($1::text IS NULL OR "targetId" = $1) AND ($2::text IS NULL OR "actorId" = $2) ORDER BY "createdAt", "id"`,
+    [where.targetId ?? null, where.actorId ?? null],
+  );
+  return rows.map((r) => r.action);
+}
+
+export async function settingValue(key: string): Promise<unknown> {
+  const rows = await query<{ value: unknown }>(`SELECT "value" FROM "Setting" WHERE "key" = $1`, [key]);
+  return rows[0]?.value;
+}
+
+/** Puts a setting back to its built-in default (the API re-reads settings within two seconds). */
+export async function clearSetting(key: string): Promise<void> {
+  await query(`DELETE FROM "Setting" WHERE "key" = $1`, [key]);
+}
+
+export async function deleteContentPage(slug: string): Promise<void> {
+  await query(`DELETE FROM "ContentPage" WHERE "slug" = $1`, [slug]);
 }
 
 /** Ends every session a customer has (used to start a session test from exactly zero). */

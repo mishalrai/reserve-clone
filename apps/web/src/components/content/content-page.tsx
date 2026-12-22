@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
-import { FALLBACK_PAGES } from '@/content/fallback';
+import { fallbackPages } from '@/content/fallback';
 import { loadPage } from '@/lib/content';
 import { Markdown } from '@/lib/markdown';
+import { loadSettings } from '@/lib/settings.server';
 import { formatDate } from '@/lib/time';
 
 /** An information page: the published version if the content service has one, else our built-in copy. */
 export async function ContentPage({ slug, children }: { slug: string; children?: ReactNode }) {
-  const fallback = FALLBACK_PAGES[slug]!;
-  const remote = await loadPage(slug);
+  const [remote, settings] = await Promise.all([loadPage(slug), loadSettings()]);
+  // Our own copy takes its figures (lead time, hold, refund tiers) from the public settings.
+  const fallback = fallbackPages(settings)[slug]!;
   const title = remote?.title ?? fallback.title;
   const updated = remote ? remote.updatedAt : `${fallback.updated}T00:00:00+05:45`;
   return (

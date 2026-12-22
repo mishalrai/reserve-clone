@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, telHref } from '@/lib/config';
+import { SupportEmail, SupportPhone } from './support-contact';
 import { Logo } from './logo';
 
 const GROUPS = [
@@ -37,15 +37,11 @@ export function Footer() {
             <Logo />
             <p className="mt-4 max-w-sm text-sm text-secondary">Cars, jeeps, vans and buses with trusted local drivers, booked in a few minutes for anywhere in Nepal.</p>
             <p className="mt-4 text-sm">
-              <a href={telHref(SUPPORT_PHONE)} className="font-bold text-primary">
-                {SUPPORT_PHONE}
-              </a>
+              <SupportPhone className="font-bold text-primary" testId="footer-support-phone" />
               <span className="mx-2 text-muted" aria-hidden="true">
                 ·
               </span>
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary">
-                {SUPPORT_EMAIL}
-              </a>
+              <SupportEmail className="font-semibold text-primary" testId="footer-support-email" />
             </p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { SupportLine } from '@/components/layout/support-contact';
+import { useRefreshSettings, useSettings } from '@/components/settings-provider';
 import { CostBreakdown, TermBadges } from '@/components/search/vehicle-card';
 import { VehiclePhoto } from '@/components/search/vehicle-art';
 import { Button, LinkButton } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { EMAIL_RE, PHONE_RE } from '@/lib/config';
 import { useHydrated, useNow, useQuery } from '@/lib/hooks';
 import { formatMoney } from '@/lib/money';
 import { ENGINE_LABEL, tripErrorMessage } from '@/lib/search';
+import { advanceDuePaisa, holdLabel, refundPolicy } from '@/lib/settings';
 import { formatCountdown, formatDate, formatDateTime, formatTime } from '@/lib/time';
 import type { Booking, Me, PaymentMethod, PaymentPlan, PaymentRedirect } from '@/lib/types';
 import { rememberedSearch } from '@/lib/use-hold';
@@ -59,7 +62,13 @@ export function Checkout({ bookingId }: { bookingId: string }) {
             </div>
           }
         >
-          {missing ? 'It may belong to a different account, or the link may be incomplete.' : errorMessage(query.error)}
+          {missing ? (
+            'It may belong to a different account, or the link may be incomplete.'
+          ) : (
+            <>
+              {errorMessage(query.error)} If you need help with a booking, <SupportLine />.
+            </>
+          )}
         </EmptyState>
       </div>
     );
@@ -73,6 +82,7 @@ export function Checkout({ bookingId }: { bookingId: string }) {
 function CheckoutBody({ booking, user, onBooking, reload }: { booking: Booking; user: Me; onBooking: (b: Booking) => void; reload: () => void }) {
   const now = useNow();
   const again = useSearchAgain(booking);
+  const settings = useSettings();
   const expiresAt = booking.holdExpiresAt ? new Date(booking.holdExpiresAt).getTime() : null;
   const remaining = expiresAt !== null && now > 0 ? expiresAt - now : null;
   const ranOut = remaining !== null && remaining <= 0;
@@ -98,7 +108,7 @@ function CheckoutBody({ booking, user, onBooking, reload }: { booking: Booking; 
             </LinkButton>
           }
         >
-          We hold a vehicle for a few minutes so nobody else can take it while you check out. That time has passed and the vehicle is back on sale. Nothing was charged.
+          We hold a vehicle for {holdLabel(settings)} so nobody else can take it while you check out. That time has passed and the vehicle is back on sale. Nothing was charged.
         </EmptyState>
       </div>
     );
@@ -194,8 +204,21 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
   const [promo, setPromo] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
-  const [appliedCode, setAppliedCode] = useState<string | null>(null);
-  const hasPromo = booking.price.promoDiscountPaisa > 0;
+  // The booking itself says which code is applied, so it is still named after a reload.
+  const appliedCode = booking.promoCode;
+  const hasPromo = booking.price.promoDiscountPaisa > 0 || appliedCode !== null;
+
+  // What is due now for each way of paying, worked out the way the API will when the booking is
+  // placed. The settings are read again on arrival so the advance shown is the current one; if
+  // they cannot be read at all, no advance figure is quoted (the bank page still shows it).
+  const settings = useSettings();
+  const refreshSettings = useRefreshSettings();
+  useEffect(() => {
+    void refreshSettings();
+  }, [refreshSettings]);
+  const totalPaisa = booking.price.totalPaisa;
+  const advancePaisa = settings.live ? advanceDuePaisa(totalPaisa, settings.advancePercent) : null;
+  const policy = refundPolicy(settings);
 
   const paymentKey = useRef<string | null>(null);
   const errorBox = useRef<HTMLDivElement>(null);
@@ -211,7 +234,6 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
     setPromoError(null);
     try {
       onBooking(await api<Booking>(`/bookings/${booking.id}/promo`, { method: 'POST', body: { code } }));
-      setAppliedCode(code.toUpperCase());
       setPromo('');
     } catch (err) {
       setPromoError(errorMessage(err));
@@ -226,7 +248,6 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
     setPromoError(null);
     try {
       onBooking(await api<Booking>(`/bookings/${booking.id}/promo`, { method: 'DELETE' }));
-      setAppliedCode(null);
     } catch (err) {
       setPromoError(errorMessage(err));
     } finally {
@@ -383,10 +404,57 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
                   How much would you like to pay now?
                 </p>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <RadioCard name="plan" value="FULL" checked={plan === 'FULL'} onChange={() => setPlan('FULL')} title={`Pay in full · ${formatMoney(booking.price.totalPaisa)}`} description="Nothing more to pay on the day. Refundable up to 90% with 48 hours’ notice." testId="pay-plan-full" />
-                  <RadioCard name="plan" value="ADVANCE" checked={plan === 'ADVANCE'} onChange={() => setPlan('ADVANCE')} title="Pay an advance" description="Pay part now to secure the vehicle and the rest in cash. The bank page shows the advance before you approve it." testId="pay-plan-advance" />
+                  <RadioCard name="plan" value="FULL" checked={plan === 'FULL'} onChange={() => setPlan('FULL')} title={`Pay in full · ${formatMoney(totalPaisa)}`} description={`Nothing more to pay on the day.${settings.live && policy.best ? ` ${policy.best}` : ''}`} testId="pay-plan-full" />
+                  <RadioCard
+                    name="plan"
+                    value="ADVANCE"
+                    checked={plan === 'ADVANCE'}
+                    onChange={() => setPlan('ADVANCE')}
+                    title={advancePaisa !== null ? `Pay an advance · ${formatMoney(advancePaisa)}` : 'Pay an advance'}
+                    description={
+                      advancePaisa !== null
+                        ? `${settings.advancePercent}% now to secure the vehicle, and ${formatMoney(totalPaisa - advancePaisa)} in cash at pickup.`
+                        : 'Pay part now to secure the vehicle and the rest in cash. The bank page shows the advance before you approve it.'
+                    }
+                    testId="pay-plan-advance"
+                  />
                 </div>
               </fieldset>
+            )}
+            {/* Exactly what leaves the customer's account when they press the button below. */}
+            <dl className="mt-5 rounded-card bg-page px-4 py-3" data-testid="pay-now-summary" aria-live="polite">
+              {!online ? (
+                <>
+                  <Row label="To pay now" strong>
+                    <span data-testid="pay-now-amount">{formatMoney(0)}</span>
+                  </Row>
+                  <Row label={selfDrive ? 'In cash when you collect the vehicle' : 'In cash on the day'}>
+                    <span data-testid="pay-later-amount">{formatMoney(totalPaisa)}</span>
+                  </Row>
+                </>
+              ) : plan === 'FULL' ? (
+                <Row label="To pay now" strong>
+                  <span data-testid="pay-now-amount">{formatMoney(totalPaisa)}</span>
+                </Row>
+              ) : advancePaisa !== null ? (
+                <>
+                  <Row label={`Advance to pay now (${settings.advancePercent}%)`} strong>
+                    <span data-testid="pay-now-amount">{formatMoney(advancePaisa)}</span>
+                  </Row>
+                  <Row label="Balance in cash at pickup">
+                    <span data-testid="pay-later-amount">{formatMoney(totalPaisa - advancePaisa)}</span>
+                  </Row>
+                </>
+              ) : (
+                <Row label="Advance to pay now" strong>
+                  <span data-testid="pay-now-amount">Shown on the next step</span>
+                </Row>
+              )}
+            </dl>
+            {online && plan === 'ADVANCE' && advancePaisa === null && (
+              <p className="mt-2 text-xs text-secondary" data-testid="pay-now-unavailable">
+                We could not work out the advance just now. You will see the exact amount on the next screen and on the bank’s page before you approve anything.
+              </p>
             )}
           </Card>
 
@@ -531,7 +599,7 @@ function AwaitingPayment({ booking, remaining, ranOut, again }: { booking: Booki
         </dl>
         {error && (
           <Alert className="mt-4" testId="payment-error">
-            {error}
+            {error} Need help? You can <SupportLine />.
           </Alert>
         )}
         <div className="mt-5 flex flex-wrap gap-3">

@@ -11,6 +11,7 @@ import { Alert, EmptyState, Pagination, Skeleton } from '@/components/ui/misc';
 import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useHydrated, useMinute, useQuery } from '@/lib/hooks';
+import { useLocation } from '@/lib/locations';
 import { ktmDayKey } from '@/lib/time';
 import type { EngineType, HotDealsResult, SortKey } from '@/lib/types';
 import { useHold } from '@/lib/use-hold';
@@ -91,17 +92,25 @@ export function HotDealsList() {
   );
 
   const data = query.data;
-  // Names for the chosen places come from the response; the URL carries only ids.
-  const nameOf = (id: string): PickedLocation | null => {
-    if (!id) return null;
-    for (const r of data?.routes ?? []) {
-      if (r.from?.id === id) return { id, name: r.from.name };
-      if (r.to?.id === id) return { id, name: r.to.name };
-    }
-    return { id, name: 'Selected place' };
-  };
+  // The URL carries only ids. A place the customer picked here, or one named in the response, is
+  // already known; anything else (a shared link) is looked up by id.
   const [picked, setPicked] = useState<Record<string, string>>({});
-  const withName = (id: string): PickedLocation | null => (id && picked[id] ? { id, name: picked[id] } : nameOf(id));
+  const localName = (id: string): string | null => {
+    if (!id) return null;
+    if (picked[id]) return picked[id];
+    for (const r of data?.routes ?? []) {
+      if (r.from?.id === id) return r.from.name;
+      if (r.to?.id === id) return r.to.name;
+    }
+    return null;
+  };
+  const fromLookup = useLocation(f.from && !localName(f.from) ? f.from : null);
+  const toLookup = useLocation(f.to && !localName(f.to) ? f.to : null);
+  const withName = (id: string, lookup: typeof fromLookup): PickedLocation | null => {
+    if (!id) return null;
+    const name = localName(id) ?? lookup.location?.name ?? (lookup.missing ? 'Place no longer available' : 'Loading place…');
+    return { id, name };
+  };
   const remember = (v: PickedLocation | null) => {
     if (v) setPicked((p) => ({ ...p, [v.id]: v.name }));
   };
@@ -120,7 +129,7 @@ export function HotDealsList() {
         <LocationAutocomplete
           label="Pickup location"
           placeholder="Any pickup"
-          value={withName(f.from)}
+          value={withName(f.from, fromLookup)}
           onChange={(v) => {
             remember(v);
             setFilters({ from: v?.id ?? '' });
@@ -130,7 +139,7 @@ export function HotDealsList() {
         <LocationAutocomplete
           label="Destination"
           placeholder="Any destination"
-          value={withName(f.to)}
+          value={withName(f.to, toLookup)}
           onChange={(v) => {
             remember(v);
             setFilters({ to: v?.id ?? '' });

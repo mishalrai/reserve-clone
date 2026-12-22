@@ -1,7 +1,10 @@
+import { minutesLabel, refundPolicy, refundSummary, type SiteSettings } from '@/lib/settings';
+
 /**
  * Built-in copy for the information pages, written for Sawari. It is shown when the content
- * service has no published page for a slug. The terms mirror the rules the booking system
- * actually enforces (hold length, refund tiers, payment window).
+ * service has no published page for a slug. The figures in it (lead time, hold length, refund
+ * tiers, the advance rule) are not written here: they are filled in from the public settings,
+ * the same values the booking system enforces.
  */
 export interface FallbackPage {
   title: string;
@@ -10,7 +13,13 @@ export interface FallbackPage {
   bodyMd: string;
 }
 
-export const FALLBACK_PAGES: Record<string, FallbackPage> = {
+const bullets = (lines: string[]): string => lines.map((l) => `- ${l}`).join('\n');
+
+export function fallbackPages(s: SiteSettings): Record<string, FallbackPage> {
+  const lead = s.minLeadMinutes > 0 ? minutesLabel(s.minLeadMinutes) : null;
+  const hold = minutesLabel(s.holdMinutes);
+  const policy = refundPolicy(s);
+  return {
   'how-it-works': {
     title: 'How Sawari works',
     intro: 'From search to drop-off in six steps. No app to install: everything happens on this site.',
@@ -20,13 +29,13 @@ export const FALLBACK_PAGES: Record<string, FallbackPage> = {
 Pick **Trips** for a one-way ride, a round trip or a self-drive rental, or **Tours** for a multi-day package or a few hours of driving inside a city.
 
 ## 2. Tell us where and when
-Choose your pickup and destination (cities, airports and hotels are all searchable), then a date and a time. Times are on the hour or half hour, in Nepal time, and pickups need at least an hour's notice.
+Choose your pickup and destination (cities, airports and hotels are all searchable), then a date and a time. Times are on the hour or half hour, in Nepal time${lead ? `, and pickups must be at least ${lead} ahead` : ''}.
 
 ## 3. Compare vehicles
 You see only vehicles that are free for your trip, each with its full price. Open **View info** for photos, the cost breakdown and what is and is not included.
 
 ## 4. Reserve and check out
-Press **Select** and the vehicle is held for you for a few minutes while you fill in your contact details and pickup point. Nobody else can take it during that time.
+Press **Select** and the vehicle is held for you for ${hold} while you fill in your contact details and pickup point. Nobody else can take it during that time.
 
 ## 5. Pay your way
 Pay the driver in cash on the day, or pay online through connectIPS, either in full or as an advance with the balance in cash. Cash bookings are confirmed by our team; online payments are confirmed as soon as the bank tells us the money has arrived.
@@ -52,14 +61,14 @@ You need an account to book. Keep your sign-in details to yourself and tell us s
 ## 3. Searching and prices
 - Prices are shown in Nepalese rupees for the whole vehicle, not per person.
 - The price shown when you reserve a vehicle is the price of that booking. It is made up of the transport cost, any pickup or drop-off charge, less any discount or promo code.
-- Pickup times are on the hour or half hour, Nepal time, and must be at least 60 minutes ahead.
+- Pickup times are on the hour or half hour, Nepal time${lead ? `, and must be at least ${lead} ahead` : ''}. Bookings are taken up to ${s.maxAdvanceDays} days ahead.
 
 ## 4. Reservations (holds)
-When you select a vehicle we hold it for you for a few minutes (normally six) so you can complete checkout. If the time runs out before you book, the hold ends, the vehicle goes back on sale and nothing is charged. You can have at most two reservations open at once.
+When you select a vehicle we hold it for you for ${hold} so you can complete checkout. If the time runs out before you book, the hold ends, the vehicle goes back on sale and nothing is charged. You can have at most two reservations open at once.
 
 ## 5. Booking and payment
 - **Cash:** you pay on the day. Cash bookings are reviewed by our team and are confirmed only when we tell you so.
-- **Online (connectIPS):** you may pay in full, or pay an advance and the balance in cash. After you press Book now you have 15 minutes to complete the payment at your bank; if you do not, the booking expires and the vehicle is released.
+- **Online (connectIPS):** you may pay in full, or pay an advance of ${s.advancePercent}% of the total and the balance in cash. After you press Book now you have 15 minutes to complete the payment at your bank; if you do not, the booking expires and the vehicle is released.
 - We confirm every online payment with the bank ourselves. A booking is paid only when the bank confirms it, whatever a return page may say.
 - If a payment arrives that was not owed (for example a second payment for the same booking, or a payment that completes after the booking has expired), it is returned in full.
 - To keep vehicles available for everyone, an account may hold only a limited number of bookings on which nothing has been paid.
@@ -71,13 +80,10 @@ One promo code can be used per booking. Codes may have a minimum booking amount,
 You can cancel a booking online at any time before the pickup time, from My bookings. What you get back depends on how you paid and how much notice you give:
 
 **If you paid in full**
-- 48 hours or more before pickup: 90% of what you paid is refunded.
-- At least 12 hours but less than 48 hours before pickup: 50% is refunded.
-- Less than 12 hours before pickup: no refund.
+${bullets(policy.full)}
 
 **If you paid an advance**
-- 48 hours or more before pickup: the advance is refunded, less any transaction cost charged by the payment provider.
-- Less than 48 hours before pickup: the advance is not refunded.
+${bullets(policy.advance)}
 
 **If you chose cash** nothing has been paid, so nothing is refunded.
 
@@ -175,17 +181,18 @@ The price you reserve is the price you pay. What is and is not included is liste
 Trips with several stops, and large groups that need more than one vehicle, are arranged by phone for now. Tell us the route and dates and we will price it for you.
 `,
   },
-};
+  };
+}
 
-export const FALLBACK_FAQS: { question: string; answer: string }[] = [
+export const fallbackFaqs = (s: SiteSettings): { question: string; answer: string }[] => [
   { question: 'Do I need an account to book?', answer: 'Yes. You can search without one, and we ask you to sign in or register when you select a vehicle. Registering takes a minute: we email you a code to confirm your address.' },
-  { question: 'How long is a vehicle held for me?', answer: 'A few minutes, normally six, from the moment you press Select. A countdown on the checkout page shows the time left. If it runs out, nothing is charged and you can search again.' },
-  { question: 'How can I pay?', answer: 'In cash on the day, or online through connectIPS. Online you can pay in full, or pay an advance and the balance in cash.' },
+  { question: 'How long is a vehicle held for me?', answer: `${minutesLabel(s.holdMinutes).replace(/^./, (c) => c.toUpperCase())} from the moment you press Select. A countdown on the checkout page shows the time left. If it runs out, nothing is charged and you can search again.` },
+  { question: 'How can I pay?', answer: `In cash on the day, or online through connectIPS. Online you can pay in full, or pay an advance (${s.advancePercent}% of the total) and the balance in cash.` },
   { question: 'When is my booking confirmed?', answer: 'Online payments confirm the booking as soon as the bank confirms the payment to us. Cash bookings are checked by our team first; you get an email and a notification when they are confirmed.' },
-  { question: 'What happens if I cancel?', answer: 'If you paid in full you get 90% back with 48 hours’ notice or more, and 50% with at least 12 hours’ notice. An advance is refunded only with 48 hours’ notice or more. The exact refund is shown before you confirm the cancellation.' },
+  { question: 'What happens if I cancel?', answer: refundSummary(s) },
   { question: 'What is included in the price?', answer: 'For trips with a driver: the vehicle, the driver, fuel, parking and insurance. Tolls, airport entry charges and the driver’s night allowance are extra. Each vehicle lists its inclusions and exclusions under View info.' },
   { question: 'What do I need for self-drive?', answer: 'An approved driving licence on your account. Upload it in your profile under Identity documents and wait for it to be approved before booking.' },
-  { question: 'Can I book for the same day?', answer: 'Yes, as long as the pickup is at least an hour away and a vehicle is free.' },
+  { question: 'Can I book for the same day?', answer: s.minLeadMinutes > 0 ? `Yes, as long as the pickup is at least ${minutesLabel(s.minLeadMinutes)} away and a vehicle is free.` : 'Yes, as long as a vehicle is free.' },
   { question: 'What are hot deals?', answer: 'Vehicles that would otherwise travel a route empty, offered at a fixed lower price for a pickup within a set time window. Each deal can be booked once.' },
   { question: 'Can I book a trip with several stops?', answer: 'Not online yet. Call us and we will plan and price a multi-city trip for you.' },
   { question: 'Which time zone are the times in?', answer: 'All times on Sawari are Nepal time (UTC+5:45), wherever you are when you book.' },

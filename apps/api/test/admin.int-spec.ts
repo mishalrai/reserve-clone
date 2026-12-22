@@ -42,6 +42,10 @@ describe('admin: fleet and operations', () => {
       ['get', '/payments', 'payments.view'], ['post', '/payments/x/reconcile', 'payments.reconcile'],
       ['get', '/refunds', 'refunds.view'], ['post', '/refunds/x/decision', 'refunds.decide'], ['post', '/refunds/x/settle', 'refunds.decide'],
       ['get', '/documents', 'verification.review'], ['post', '/documents/x/review', 'verification.review'],
+      ['get', '/vehicles/x/documents', 'vehicles.view'], ['post', '/vehicles/x/documents', 'vehicles.manage'],
+      // These two also need vehicles.view, which every role that reviews documents holds.
+      ['get', '/vehicle-documents', 'verification.review'], ['post', '/vehicle-documents/x/review', 'verification.review'],
+      ['get', '/assignable-drivers', 'bookings.manage'],
     ];
     const call = (method: string, path: string, auth?: { Authorization: string }) => {
       const req = (t.http as any)[method](`${A}${path}`);
@@ -65,6 +69,20 @@ describe('admin: fleet and operations', () => {
           // Allowed callers get past the guard (and then fail on the fake ids or empty bodies); others are stopped at 403.
           expect([role, method, path, status === 403]).toEqual([role, method, path, !allowed]);
         }
+      }
+    });
+
+    it('the table above lists every route these controllers declare, and each declares a permission', async () => {
+      const { declaredRoutes } = await import('./manage-helpers');
+      const { FleetController } = await import('../src/admin/fleet.controller');
+      const { OperationsController } = await import('../src/admin/operations.controller');
+      const declared = declaredRoutes([FleetController, OperationsController]);
+      const listed = routes.map(([method, path]) => `${method.toUpperCase()} /admin${path.replace(/\/y(?=\/|$)/g, '/x')}`).sort();
+      expect(declared.map((r) => `${r.method} ${r.path}`).sort()).toEqual(listed);
+      for (const r of declared) {
+        expect([r.path, r.rule?.kind]).toEqual([r.path, 'permissions']);
+        const expected = routes.find(([method, path]) => method.toUpperCase() === r.method && `/admin${path.replace(/\/y(?=\/|$)/g, '/x')}` === r.path)![2];
+        expect([r.path, r.rule?.kind === 'permissions' && (r.rule.permissions as string[]).includes(expected)]).toEqual([r.path, true]);
       }
     });
 

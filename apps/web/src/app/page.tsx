@@ -5,15 +5,18 @@ import { HomePresetProvider, HomeSearchCard } from '@/components/home/preset';
 import { VehicleArt } from '@/components/search/vehicle-art';
 import { LinkButton } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { holdLabel, type SiteSettings } from '@/lib/settings';
+import { loadSettings } from '@/lib/settings.server';
 
-const STEPS: { icon: IconName; title: string; text: string }[] = [
+const steps = (settings: SiteSettings): { icon: IconName; title: string; text: string }[] => [
   { icon: 'search', title: 'Search', text: 'Tell us where and when. You only see vehicles that are free for your trip.' },
   { icon: 'car', title: 'Choose', text: 'Compare vehicles with the full price, photos and what is included.' },
-  { icon: 'clock', title: 'Reserve', text: 'Your vehicle is held for a few minutes while you add your details.' },
+  { icon: 'clock', title: 'Reserve', text: `Your vehicle is held for ${holdLabel(settings)} while you add your details.` },
   { icon: 'wallet', title: 'Pay your way', text: 'Cash on the day, or online in full or as an advance.' },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const settings = await loadSettings();
   return (
     <HomePresetProvider>
       <section className="hero-pattern" aria-labelledby="hero-title">
@@ -49,7 +52,7 @@ export default function HomePage() {
             </LinkButton>
           </div>
           <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {STEPS.map((s, i) => (
+            {steps(settings).map((s, i) => (
               <li key={s.title} className="rounded-card bg-surface p-5 shadow-card">
                 <span className="flex size-12 items-center justify-center rounded-full bg-tint text-primary">
                   <Icon name={s.icon} size={24} />

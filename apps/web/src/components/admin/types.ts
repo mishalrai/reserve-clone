@@ -13,10 +13,35 @@ export interface AdminBooking extends Omit<Booking, 'driver' | 'refunds' | 'time
   refunds: { id: string; amountPaisa: number; status: RefundStatus; surplus: boolean; reason: string; createdAt: string }[];
   timeline: { status: BookingStatus; at: string; actorId: string | null; note: string | null }[];
   customer?: { id: string; email: string; fullName: string; phone: string | null } | null;
-  tourPackageId?: string | null;
-  hourlyPlanId?: string | null;
-  hotDealId?: string | null;
-  promoCode?: string | null;
+}
+
+/** A row of the driver picker on a booking (`GET /admin/assignable-drivers`). */
+export interface AssignableDriver {
+  id: string;
+  name: string;
+  phone: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  licenseExpiresOn: string | null;
+}
+
+export type VehicleDocumentType = 'BLUEBOOK' | 'INSURANCE' | 'PERMIT' | 'OTHER';
+
+/** Paperwork kept for a vehicle (`GET /admin/vehicles/:id/documents`). */
+export interface VehicleDocument {
+  id: string;
+  vehicleId: string;
+  type: VehicleDocumentType;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  expiresOn: string | null;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  file: string;
+}
+
+/** A row of the review queue (`GET /admin/vehicle-documents`). */
+export interface QueuedVehicleDocument extends VehicleDocument {
+  vehicle: { id: string; name: string; plateNumber: string; supplier: Named };
 }
 
 export interface Named {

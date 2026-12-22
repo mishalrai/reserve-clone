@@ -31,7 +31,7 @@ function NavLinks({ me, pathname, onNavigate }: { me: AdminMe; pathname: string;
     <nav aria-label="Admin sections" className="flex flex-col gap-4" data-testid="admin-nav">
       {groups.map((g) => (
         <div key={g.label ?? 'top'}>
-          {g.label && <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">{g.label}</p>}
+          {g.label && <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-secondary">{g.label}</p>}
           <ul className="flex flex-col gap-0.5">
             {g.items.map((i) => {
               const active = i.href === '/admin' ? pathname === '/admin' : pathname === i.href || pathname.startsWith(`${i.href}/`);

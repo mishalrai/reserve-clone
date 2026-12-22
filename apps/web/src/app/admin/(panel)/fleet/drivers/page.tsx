@@ -31,8 +31,9 @@ function DriverDialog({ driver, onSaved, onClose }: { driver: Driver | null; onS
       fullName: f.v.fullName.trim(),
       phone: f.v.phone.trim(),
       licenseNumber: f.v.licenseNumber.trim(),
-      ...(f.v.licenseExpiresOn ? { licenseExpiresOn: f.v.licenseExpiresOn } : {}),
-      ...(f.v.supplierId ? { supplierId: f.v.supplierId } : {}),
+      // When editing, an emptied field is sent as null so the stored value is removed; a new driver simply leaves it out.
+      ...(f.v.licenseExpiresOn ? { licenseExpiresOn: f.v.licenseExpiresOn } : driver ? { licenseExpiresOn: null } : {}),
+      ...(f.v.supplierId ? { supplierId: f.v.supplierId } : driver ? { supplierId: null } : {}),
     };
     await api(driver ? `/admin/drivers/${driver.id}` : '/admin/drivers', { method: driver ? 'PATCH' : 'POST', body });
     onSaved();

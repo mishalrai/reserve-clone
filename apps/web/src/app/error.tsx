@@ -1,5 +1,6 @@
 'use client';
 
+import { SupportLine } from '@/components/layout/support-contact';
 import { Button, LinkButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/misc';
 
@@ -18,7 +19,7 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
           </div>
         }
       >
-        If you were in the middle of a booking, check My bookings before starting again.
+        If you were in the middle of a booking, check My bookings before starting again. If it keeps happening, <SupportLine />.
       </EmptyState>
     </div>
   );

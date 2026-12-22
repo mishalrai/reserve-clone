@@ -15,7 +15,12 @@ function SupplierDialog({ supplier, onSaved, onClose }: { supplier: Supplier | n
   const f = useFields({ name: supplier?.name ?? '', phone: supplier?.phone ?? '', email: supplier?.email ?? '' });
   const submit = async () => {
     if (!f.validate({ name: length(2, 80, 'Name'), phone: optional(phone), email: optional(email) })) return false;
-    const body = { name: f.v.name.trim(), ...(f.v.phone.trim() ? { phone: f.v.phone.trim() } : {}), ...(f.v.email.trim() ? { email: f.v.email.trim() } : {}) };
+    const phoneText = f.v.phone.trim();
+    const emailText = f.v.email.trim();
+    // When editing, an emptied field is sent as null so the stored value is removed; a new supplier simply leaves it out.
+    const body = supplier
+      ? { name: f.v.name.trim(), phone: phoneText || null, email: emailText || null }
+      : { name: f.v.name.trim(), ...(phoneText ? { phone: phoneText } : {}), ...(emailText ? { email: emailText } : {}) };
     await api(supplier ? `/admin/suppliers/${supplier.id}` : '/admin/suppliers', { method: supplier ? 'PATCH' : 'POST', body });
     onSaved();
   };

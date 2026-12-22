@@ -73,7 +73,7 @@ export class Api {
     return { Authorization: `Bearer ${this.token}`, ...extra };
   }
 
-  async raw(method: 'GET' | 'POST' | 'DELETE' | 'PATCH', path: string, data?: unknown, headers: Record<string, string> = {}) {
+  async raw(method: 'GET' | 'POST' | 'DELETE' | 'PATCH' | 'PUT', path: string, data?: unknown, headers: Record<string, string> = {}) {
     return this.http.fetch(`${API_BASE}${path}`, { method, data, headers: this.headers(headers) });
   }
 

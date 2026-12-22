@@ -5,8 +5,8 @@ import { useParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ConfirmDialog, DataTable, Dialog, ErrorBox, FormDialog, Mono, PageHeader, Panel, RowAction, SearchBox, useFields, usePaged } from '@/components/admin/kit';
 import { Require, useAdmin } from '@/components/admin/session';
-import type { AdminBooking, Driver } from '@/components/admin/types';
-import { adminError, length, money, optional, rupeesText, titleCase, toPaisa } from '@/components/admin/util';
+import type { AdminBooking, AssignableDriver } from '@/components/admin/types';
+import { adminError, dateOnly, length, money, optional, rupeesText, titleCase, toPaisa } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/field';
 import { Alert, Badge, PageLoading, Row } from '@/components/ui/misc';
@@ -81,7 +81,8 @@ function DriverDialog({ booking, onDone, onClose }: { booking: AdminBooking; onD
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const drivers = usePaged<Driver>('/admin/drivers', { search }, { pageSize: 8 });
+  // A read made for this picker: it needs bookings.manage only, not the permission to manage drivers.
+  const drivers = usePaged<AssignableDriver>('/admin/assignable-drivers', { search }, { pageSize: 8 });
   const assign = async (driverId: string) => {
     setBusy(driverId);
     setError(null);
@@ -96,9 +97,9 @@ function DriverDialog({ booking, onDone, onClose }: { booking: AdminBooking; onD
   return (
     <Dialog title={`Assign a driver to ${booking.reference}`} onClose={busy ? () => {} : onClose} size="lg" testId="booking-driver-dialog">
       <div className="flex flex-col gap-4">
-      <SearchBox label="Find a driver" placeholder="Name, phone or licence number" onSearch={setSearch} testId="driver-search" />
+      <SearchBox label="Find a driver" placeholder="Name or phone" onSearch={setSearch} testId="driver-search" />
       {error && <Alert testId="action-error">{error}</Alert>}
-      <DataTable<Driver>
+      <DataTable<AssignableDriver>
         caption="Drivers"
         testId="driver-picker"
         rows={drivers.data?.items}
@@ -108,8 +109,9 @@ function DriverDialog({ booking, onDone, onClose }: { booking: AdminBooking; onD
         empty="No drivers match."
         minWidth={480}
         columns={[
-          { header: 'Driver', cell: (d) => <span className="font-semibold">{d.fullName}</span> },
+          { header: 'Driver', cell: (d) => <span className="font-semibold">{d.name}</span> },
           { header: 'Phone', cell: (d) => d.phone },
+          { header: 'Licence expires', cell: (d) => dateOnly(d.licenseExpiresOn) || '—', className: 'whitespace-nowrap' },
           { header: 'Status', cell: (d) => <Badge tone={d.status === 'ACTIVE' ? 'green' : 'neutral'}>{titleCase(d.status)}</Badge> },
           {
             header: 'Choose',

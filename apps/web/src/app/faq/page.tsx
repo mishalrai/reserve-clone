@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Icon } from '@/components/ui/icons';
-import { FALLBACK_FAQS } from '@/content/fallback';
+import { fallbackFaqs } from '@/content/fallback';
 import { loadFaqs } from '@/lib/content';
+import { loadSettings } from '@/lib/settings.server';
 
 export const metadata: Metadata = { title: 'Frequently asked questions' };
 export const dynamic = 'force-dynamic';
 
 export default async function FaqPage() {
-  const remote = await loadFaqs();
-  const faqs = remote ?? FALLBACK_FAQS;
+  const [remote, settings] = await Promise.all([loadFaqs(), loadSettings()]);
+  const faqs = remote ?? fallbackFaqs(settings);
   return (
     <article className="mx-auto max-w-3xl px-4 py-10" data-testid="content-faq" data-source={remote ? 'api' : 'fallback'}>
       <h1 className="text-3xl font-extrabold md:text-4xl">Frequently asked questions</h1>

@@ -114,10 +114,27 @@ describe('catalogue management', () => {
       await post({ fromCityId: c.ktm.id, toCityId: chitwan.id, distanceKm: 0, durationMin: 10 }).expect(400);
       await post({ fromCityId: c.ktm.id, toCityId: chitwan.id, distanceKm: 10.5, durationMin: 10 }).expect(400);
       await post({ fromCityId: c.ktm.id, toCityId: chitwan.id, distanceKm: 10, durationMin: 10, isActive: false }).expect(400);
-      await post({ fromCityId: c.ktm.id, toCityId: c.pkr.id, distanceKm: 10, durationMin: 10 }).expect(409);
+      const again = await post({ fromCityId: c.ktm.id, toCityId: c.pkr.id, distanceKm: 10, durationMin: 10 }).expect(409);
+      // Says which route, in words staff can act on, rather than the generic "Already exists".
+      expect(again.body).toMatchObject({ statusCode: 409, code: 'ROUTE_EXISTS' });
+      expect(again.body.message).toMatch(/route from Kathmandu to Pokhara already exists/i);
       // Nothing half-made when the first leg already exists.
-      await post({ fromCityId: c.ktm.id, toCityId: c.pkr.id, distanceKm: 10, durationMin: 10, bothDirections: true }).expect(409);
+      const both = await post({ fromCityId: c.ktm.id, toCityId: c.pkr.id, distanceKm: 10, durationMin: 10, bothDirections: true }).expect(409);
+      expect(both.body.code).toBe('ROUTE_EXISTS');
       expect(await t.prisma.route.count()).toBe(2);
+      expect(await t.prisma.auditLog.count({ where: { action: 'route.created' } })).toBe(0);
+    });
+
+    it('two simultaneous requests for the same new route: one is created, the other gets the same clear 409', async () => {
+      const body = { fromCityId: c.ktm.id, toCityId: chitwan.id, distanceKm: 150, durationMin: 300 };
+      const results = await Promise.all([1, 2, 3, 4].map(() => t.http.post(`${ADMIN}/routes`).set(ops.auth).send(body)));
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+      for (const r of results.filter((x) => x.status === 409)) {
+        expect(r.body.code).toBe('ROUTE_EXISTS');
+        expect(r.body.message).toMatch(/Kathmandu to Chitwan already exists/);
+      }
+      expect(await t.prisma.route.count({ where: body })).toBe(1);
+      expect(await t.prisma.auditLog.count({ where: { action: 'route.created' } })).toBe(1);
     });
 
     it('updates distance and duration, and switches a route off and on', async () => {

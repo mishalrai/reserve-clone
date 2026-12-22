@@ -31,7 +31,9 @@ export default async function globalSetup(): Promise<void> {
       // `next dev` compiles each route on first use. Doing that once here keeps the first
       // test to open a page from paying for it inside its own time limit.
       const routes = ['/', '/search', '/hot-deals', '/sign-in', '/register', '/reset-password', '/checkout/warmup', '/account/bookings', '/account/bookings/warmup', '/account/profile', '/payment/connectips/success', '/payment/connectips/failure'];
-      for (const route of routes) await http.get(`${WEB_ORIGIN}${route}`, { timeout: 120_000, failOnStatusCode: false });
+      // The admin area is a separate set of routes; each is compiled here once as well.
+      const admin = ['', '/sign-in', '/accept-invite', '/bookings', '/bookings/warmup', '/verification', '/fleet/vehicles', '/fleet/vehicles/new', '/fleet/vehicles/warmup', '/fleet/suppliers', '/fleet/drivers', '/catalogue/locations', '/catalogue/routes', '/catalogue/vehicle-types', '/catalogue/hourly-plans', '/catalogue/tour-packages', '/catalogue/hot-deals', '/finance/payments', '/finance/refunds', '/promotions', '/reports', '/content/pages', '/content/faqs', '/content/newsletter', '/users', '/users/warmup', '/audit', '/settings'].map((r) => `/admin${r}`);
+      for (const route of [...routes, '/contact', ...admin]) await http.get(`${WEB_ORIGIN}${route}`, { timeout: 120_000, failOnStatusCode: false });
     }
   } finally {
     await http.dispose();

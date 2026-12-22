@@ -331,7 +331,15 @@ model VehicleDocument {
   status    ReviewStatus @default(PENDING)
   createdAt DateTime     @default(now())
 
+  /// Staff member who uploaded the file.
+  uploadedById String?
+  reviewedById String?
+  /// Why the document was not accepted; shown to staff next to the document.
+  reviewNote   String?
+  reviewedAt   DateTime?
+
   @@index([vehicleId])
+  @@index([status])
 }
 
 /// Platform fare for a route and vehicle class.

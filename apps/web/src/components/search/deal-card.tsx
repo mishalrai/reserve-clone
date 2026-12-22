@@ -6,9 +6,10 @@ import { Dialog } from '@/components/ui/dialog';
 import { Select } from '@/components/ui/field';
 import { Icon } from '@/components/ui/icons';
 import { Alert, Badge } from '@/components/ui/misc';
-import { MIN_LEAD_MINUTES } from '@/lib/config';
+import { useSettings } from '@/components/settings-provider';
 import { formatMoney } from '@/lib/money';
 import { ENGINE_LABEL } from '@/lib/search';
+import { minutesLabel } from '@/lib/settings';
 import { formatDate, formatDateTime, formatTime, ktmDayKey } from '@/lib/time';
 import type { HotDeal } from '@/lib/types';
 import type { HoldRequest } from '@/lib/use-hold';
@@ -18,10 +19,10 @@ import { Spec } from './vehicle-card';
 const HALF_HOUR = 30 * 60_000;
 
 /** Half-hour pickup times inside the deal's window that are still far enough ahead. */
-export function dealSlots(deal: HotDeal, now: number): string[] {
+export function dealSlots(deal: HotDeal, now: number, minLeadMinutes: number): string[] {
   const from = new Date(deal.availableFrom).getTime();
   const until = new Date(deal.availableUntil).getTime();
-  const earliest = Math.max(from, now + MIN_LEAD_MINUTES * 60_000);
+  const earliest = Math.max(from, now + minLeadMinutes * 60_000);
   // Kathmandu is UTC+5:45, so its :00 and :30 fall on :15 and :45 UTC.
   const offset = 15 * 60_000;
   let t = Math.ceil((earliest - offset) / HALF_HOUR) * HALF_HOUR + offset;
@@ -36,9 +37,10 @@ export function DealCard({ deal, selecting, disabled, onSelect }: { deal: HotDea
   const [pickupAt, setPickupAt] = useState('');
   const sameDay = ktmDayKey(deal.availableFrom) === ktmDayKey(deal.availableUntil);
   const v = deal.vehicle;
+  const { minLeadMinutes } = useSettings();
 
   const begin = () => {
-    const list = dealSlots(deal, Date.now());
+    const list = dealSlots(deal, Date.now(), minLeadMinutes);
     setSlots(list);
     setPickupAt(list[0] ?? '');
     setOpen(true);
@@ -103,7 +105,7 @@ export function DealCard({ deal, selecting, disabled, onSelect }: { deal: HotDea
         </p>
         {slots.length === 0 ? (
           <Alert tone="warn" className="mt-4" testId="deal-no-slots">
-            There is no pickup time left in this deal’s window. Pickups need at least {MIN_LEAD_MINUTES} minutes’ notice.
+            There is no pickup time left in this deal’s window.{minLeadMinutes > 0 && ` Pickups must be at least ${minutesLabel(minLeadMinutes)} ahead.`}
           </Alert>
         ) : (
           <>

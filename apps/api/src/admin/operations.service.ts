@@ -133,6 +133,22 @@ export class OperationsService implements OnModuleInit {
     });
   }
 
+  /** Drivers for the booking picker: active ones first, with only the fields the picker shows. */
+  async assignableDrivers(q: { search?: string; take: number; skip: number }) {
+    const where: Prisma.DriverWhereInput = q.search ? { OR: [{ fullName: { contains: q.search, mode: 'insensitive' } }, { phone: { contains: q.search } }] } : {};
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.driver.findMany({
+        where,
+        select: { id: true, fullName: true, phone: true, status: true, licenseExpiresOn: true },
+        orderBy: [{ status: 'asc' }, { fullName: 'asc' }, { id: 'asc' }],
+        take: q.take,
+        skip: q.skip,
+      }),
+      this.prisma.driver.count({ where }),
+    ]);
+    return { items: rows.map((d) => ({ id: d.id, name: d.fullName, phone: d.phone, status: d.status, licenseExpiresOn: d.licenseExpiresOn })), total };
+  }
+
   assignDriver(actor: AuthUser, id: string, driverId: string) {
     return this.withBooking(id, async (tx, b) => {
       if (!['PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS'].includes(b.status)) throw conflict('INVALID_STATE', 'A driver cannot be assigned to this booking now');

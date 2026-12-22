@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Actions, Dialog, FilterSelect, FormDialog, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
-import { Require } from '@/components/admin/session';
+import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminDocument } from '@/components/admin/types';
+import { VehicleDocumentQueue } from '@/components/admin/vehicle-docs';
 import { adminError, dateOnly, length, optional, saveBlob, titleCase, today } from '@/components/admin/util';
 import { Input, Textarea } from '@/components/ui/field';
 import { Alert, Badge, PageLoading } from '@/components/ui/misc';
@@ -177,12 +178,19 @@ function Documents() {
   );
 }
 
+/** Vehicle paperwork is reviewed here too, by staff who may also see vehicles (the files belong to them). */
+function VehicleQueue() {
+  const { can } = useAdmin();
+  return can('vehicles.view') ? <VehicleDocumentQueue /> : null;
+}
+
 export default function VerificationPage() {
   return (
     <>
-      <PageHeader title="Verification" description="Identity documents uploaded by customers. Open the file before deciding." />
+      <PageHeader title="Verification" description="Identity documents uploaded by customers, and paperwork uploaded for vehicles. Open the file before deciding." />
       <Require permission="verification.review">
         <Documents />
+        <VehicleQueue />
       </Require>
     </>
   );

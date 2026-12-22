@@ -7,9 +7,12 @@ import { Dialog } from '@/components/ui/dialog';
 import { Icon } from '@/components/ui/icons';
 import { Alert, EmptyState, Pagination, Skeleton } from '@/components/ui/misc';
 import { api, errorCode, errorMessage } from '@/lib/api';
-import { SUPPORT_PHONE, telHref } from '@/lib/config';
+import { SupportPhone } from '@/components/layout/support-contact';
+import { useSettings } from '@/components/settings-provider';
 import { useQuery } from '@/lib/hooks';
-import { SERVICES, SERVICE_LABEL, parseSearch, searchHref, tripErrorMessage, tripFields, type SearchState } from '@/lib/search';
+import { useLocation } from '@/lib/locations';
+import { SERVICES, SERVICE_LABEL, parseSearch, partialSearch, searchHref, tripErrorMessage, tripFields, type SearchState } from '@/lib/search';
+import { holdLabel } from '@/lib/settings';
 import { formatDateTime } from '@/lib/time';
 import type { SearchResult, SearchSummary, VehicleType } from '@/lib/types';
 import { useHold } from '@/lib/use-hold';
@@ -39,6 +42,8 @@ export function SearchResults() {
   const params = useSearchParams();
   const qs = params.toString();
   const { state, problem } = useMemo(() => parseSearch(new URLSearchParams(qs)), [qs]);
+  const partial = useMemo(() => partialSearch(new URLSearchParams(qs)), [qs]);
+  const settings = useSettings();
   const [changing, setChanging] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
@@ -81,19 +86,38 @@ export function SearchResults() {
     });
   };
 
+  const data = query.data;
+  const summary = data?.summary;
+  // The URL carries ids only. The results name the places; until they arrive (or when the search
+  // is refused, or the link has no date yet) the names are looked up so nothing is shown blank.
+  const isTrip = partial.service !== undefined && SERVICES[partial.service].group === 'trips';
+  const fromPlace = useLocation(summary ? null : partial.from);
+  const toPlace = useLocation(summary || !isTrip ? null : partial.to);
+
   if (!state) {
+    // An incomplete link (for example "book again", which has the trip but no date): keep what it does say.
+    const waiting = isTrip && (fromPlace.loading || toPlace.loading);
+    const prefill: SearchPreset = {
+      service: partial.service,
+      vehicleTypeId: partial.vehicleTypeId,
+      ...(isTrip ? { from: fromPlace.location, to: toPlace.location } : { cityId: partial.from, packageId: partial.packageId, planId: partial.planId }),
+    };
     return (
       <div className="mx-auto max-w-4xl px-4 py-10">
         <Alert tone="info" title="Let’s start a search" className="mb-6" testId="search-incomplete">
           {problem}
         </Alert>
-        <SearchCard floatingButton={false} />
+        {waiting ? <Skeleton className="h-72" /> : <SearchCard key={`${qs}:${fromPlace.location?.id ?? ''}:${toPlace.location?.id ?? ''}`} preset={prefill} floatingButton={false} />}
       </div>
     );
   }
 
-  const data = query.data;
-  const summary = data?.summary;
+  const pickupName = summary?.pickup.name ?? fromPlace.location?.name ?? null;
+  const destinationName = summary?.destination?.name ?? toPlace.location?.name ?? null;
+  // What the summary bar says before (or without) results: the service and the places from the link.
+  const pendingLine = pickupName
+    ? `${SERVICE_LABEL[SERVICES[state.service].api]}: ${pickupName}${state.to && destinationName ? ` → ${destinationName}` : ''}`
+    : SERVICES[state.service].label;
   const typeName = state.vehicleTypeId ? (types.data?.find((t) => t.id === state.vehicleTypeId)?.name ?? 'Selected type') : 'Any vehicle type';
   const preset: SearchPreset = {
     service: state.service,
@@ -101,7 +125,7 @@ export function SearchResults() {
     returnAt: state.returnAt ?? null,
     vehicleTypeId: state.vehicleTypeId,
     ...(SERVICES[state.service].group === 'trips'
-      ? { from: summary ? { id: summary.pickup.id, name: summary.pickup.name } : null, to: summary?.destination ? { id: summary.destination.id, name: summary.destination.name } : null }
+      ? { from: pickupName ? { id: state.from, name: pickupName } : null, to: state.to && destinationName ? { id: state.to, name: destinationName } : null }
       : { cityId: state.from, packageId: state.packageId, planId: state.planId }),
   };
 
@@ -115,7 +139,9 @@ export function SearchResults() {
       <section className="bg-tint" aria-label="Your search" data-testid="search-summary">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-8 xl:px-gutter">
           <div className="min-w-0 text-sm">
-            <p className="font-bold text-primary-dark">{summary ? tripLineOf(summary) : SERVICES[state.service].label}</p>
+            <p className="font-bold text-primary-dark" data-testid="search-trip-line">
+              {summary ? tripLineOf(summary) : pendingLine}
+            </p>
             <p className="text-ink">
               {formatDateTime(state.pickupAt)}
               {state.returnAt && <> – {formatDateTime(state.returnAt)}</>}
@@ -169,9 +195,9 @@ export function SearchResults() {
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
                     <Button onClick={() => setChanging(true)}>Change search</Button>
-                    <a href={telHref(SUPPORT_PHONE)} className="inline-flex min-h-11 items-center gap-2 rounded-btn border border-primary px-4 text-sm font-semibold text-primary">
-                      <Icon name="phone" size={16} /> Call {SUPPORT_PHONE}
-                    </a>
+                    <SupportPhone className="inline-flex min-h-11 items-center gap-2 rounded-btn border border-primary px-4 text-sm font-semibold text-primary" testId="route-not-served-call">
+                      <Icon name="phone" size={16} /> Call{' '}
+                    </SupportPhone>
                   </div>
                 }
               >
@@ -244,7 +270,7 @@ export function SearchResults() {
       <Dialog open={changing} onClose={() => setChanging(false)} title="Change your search" size="lg" testId="search-change-dialog">
         {/* The time pickers open below their fields, so leave room for them inside the dialog. */}
         <div className="min-h-[30rem]">
-          <SearchCard key={qs} preset={preset} onSubmitted={() => setChanging(false)} floatingButton={false} />
+          <SearchCard key={`${qs}:${pickupName ?? ''}:${destinationName ?? ''}`} preset={preset} onSubmitted={() => setChanging(false)} floatingButton={false} />
         </div>
       </Dialog>
 
@@ -254,7 +280,7 @@ export function SearchResults() {
 
       {!data && !failed ? null : (
         <p className="mx-auto max-w-[1440px] px-4 pb-2 text-xs text-secondary md:px-8 xl:px-gutter">
-          Prices are for the whole vehicle. Selecting a vehicle reserves it for a few minutes while you check out.{' '}
+          Prices are for the whole vehicle. Selecting a vehicle reserves it for {holdLabel(settings)} while you check out.{' '}
           <LinkButton href="/terms" variant="ghost" size="sm" className="!min-h-0 !p-0 underline">
             Booking terms
           </LinkButton>

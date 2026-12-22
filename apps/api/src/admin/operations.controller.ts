@@ -49,6 +49,9 @@ class DocumentDecisionDto extends DecisionDto {
 class SettleDto {
   @Transform(trim) @IsString() @Matches(/^[A-Za-z0-9 /_.-]{3,60}$/, { message: 'Reference looks wrong' }) reference: string;
 }
+class AssignableDriverQuery extends PageQuery {
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(60) search?: string;
+}
 class DocumentQuery extends PageQuery {
   @IsOptional() @IsEnum(ReviewStatus) status?: ReviewStatus;
 }
@@ -91,6 +94,17 @@ export class OperationsController {
   @Permissions('bookings.manage')
   cancel(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: StaffCancelDto) {
     return this.ops.cancel(user, id, dto.reason, dto.refundPaisa);
+  }
+
+  /**
+   * The driver picker on a booking. Staff who run bookings need to choose a driver without
+   * being able to manage driver records, so this returns only what the picker shows.
+   */
+  @Get('assignable-drivers')
+  @Permissions('bookings.manage')
+  async assignableDrivers(@Query() q: AssignableDriverQuery) {
+    const { items, total } = await this.ops.assignableDrivers({ search: q.search, take: q.pageSize, skip: q.skip });
+    return paged(items, total, q);
   }
 
   @Post('bookings/:id/driver')

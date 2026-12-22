@@ -6,7 +6,17 @@ import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 import { loadEnv } from './config/env';
 
+/** For local runs: pick up apps/api/.env when there is one. Deployed environments set real variables. */
+function loadDotEnv(): void {
+  try {
+    process.loadEnvFile('.env');
+  } catch {
+    // No .env file: the environment is expected to be set already.
+  }
+}
+
 async function bootstrap(): Promise<void> {
+  loadDotEnv();
   const env = loadEnv();
   const app = await NestFactory.create(AppModule, { bodyParser: true, bufferLogs: true });
   configureApp(app);

@@ -8,6 +8,7 @@ import { AmountsEditor, FARE_FIELDS, ImageUpload } from '@/components/admin/part
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminRoute, AdminVehicle, Allocation } from '@/components/admin/types';
 import { adminError, dayToIso, ktmLocalToIso, length, titleCase, today, vehicleTone } from '@/components/admin/util';
+import { VehicleDocuments } from '@/components/admin/vehicle-docs';
 import { VehicleForm } from '@/components/admin/vehicle-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
@@ -308,6 +309,8 @@ function Detail({ id }: { id: string }) {
       </Panel>
 
       <Photos vehicle={v} canManage={canManage} onChange={q.reload} />
+
+      <VehicleDocuments vehicleId={v.id} canManage={canManage} canReview={can('verification.review')} />
 
       {(can('pricing.manage') || v.routeFares.length > 0) && (
         <Panel title="Fares for this vehicle on a route" testId="vehicle-fares">

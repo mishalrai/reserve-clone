@@ -6,7 +6,10 @@ import type { EngineType, SortKey } from '@/lib/types';
 
 const groupLabel = 'text-xs font-bold uppercase tracking-[0.12em] text-secondary';
 
-/** Engine filter and sort order. Each change is written to the URL by the caller. */
+/**
+ * Engine filter and sort order. Each change is written to the URL by the caller.
+ * `sort` is '' where the list has no order chosen yet (hot deals in their default order).
+ */
 export function Filters({
   engine,
   sort,
@@ -48,25 +51,23 @@ export function Filters({
         </div>
       </fieldset>
 
-      {(['Price', 'Year'] as const).map((group) => (
-        <fieldset key={group}>
-          <legend className={groupLabel}>{group === 'Price' ? 'Sort by price' : 'Sort by year'}</legend>
-          <div className="mt-3 flex flex-col gap-1">
-            {SORTS.filter((s) => s.group === group).map((s) => {
-              const id = `${uid}-sort-${s.value}`;
-              return (
-                <div key={s.value} className="flex min-h-10 items-center gap-3">
-                  <input id={id} type="radio" name={`${uid}-sort`} checked={sort === s.value} onChange={() => onSort(s.value)} className="size-5 accent-primary" data-testid={`sort-${s.value}`} />
-                  <label htmlFor={id} className="text-base font-semibold text-secondary">
-                    {s.label}
-                  </label>
-                </div>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
-      <p className="text-xs text-secondary">One sort order applies at a time.</p>
+      {/* One control: the list is ordered by exactly one of these at a time. */}
+      <fieldset data-testid="sort-options">
+        <legend className={groupLabel}>Sort by</legend>
+        <div className="mt-3 flex flex-col gap-1">
+          {SORTS.map((s) => {
+            const id = `${uid}-sort-${s.value}`;
+            return (
+              <div key={s.value} className="flex min-h-10 items-center gap-3">
+                <input id={id} type="radio" name={`${uid}-sort`} checked={sort === s.value} onChange={() => onSort(s.value)} className="size-5 accent-primary" data-testid={`sort-${s.value}`} />
+                <label htmlFor={id} className="text-base font-semibold text-secondary">
+                  {s.label}
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </fieldset>
     </div>
   );
 }

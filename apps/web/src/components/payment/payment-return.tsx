@@ -3,6 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { SupportLine } from '@/components/layout/support-contact';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { Card, PageLoading } from '@/components/ui/misc';
@@ -98,7 +99,13 @@ export function PaymentReturn() {
     icon = 'alert';
     tone = 'bg-danger-tint text-danger';
     title = view.notFound ? 'We could not find this payment' : 'We could not check the payment';
-    body = view.notFound ? 'This reference does not match a payment on your account. If money left your bank, contact support with the reference below.' : `${view.message} Your money is safe: we keep checking with the bank in the background.`;
+    body = view.notFound ? (
+      <>
+        This reference does not match a payment on your account. If money left your bank, <SupportLine /> and quote the reference below.
+      </>
+    ) : (
+      `${view.message} Your money is safe: we keep checking with the bank in the background.`
+    );
     actions = (
       <>
         {!view.notFound && (

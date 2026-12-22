@@ -9,10 +9,12 @@ import { Icon } from '@/components/ui/icons';
 import { LocationAutocomplete, type PickedLocation } from '@/components/ui/location-autocomplete';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { MIN_LEAD_MINUTES, SUPPORT_PHONE, telHref } from '@/lib/config';
+import { SupportPhone } from '@/components/layout/support-contact';
+import { useSettings } from '@/components/settings-provider';
 import { useMinute, useQuery } from '@/lib/hooks';
 import { searchHref, type SearchState, type ServiceSlug } from '@/lib/search';
-import { HOUR } from '@/lib/time';
+import { leadMessage } from '@/lib/settings';
+import { DAY, HOUR } from '@/lib/time';
 import type { HourlyPlan, LocationRef, Paged, TourPackage, VehicleType } from '@/lib/types';
 
 export interface SearchPreset {
@@ -68,8 +70,11 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
   const needsReturn = chip === 'round-trip' || chip === 'self-drive';
   const needsDestination = chip === 'one-way' || chip === 'round-trip';
 
+  const settings = useSettings();
   const minute = useMinute();
-  const minPickup = minute ? new Date(minute + MIN_LEAD_MINUTES * 60_000) : null;
+  // Earliest and latest pickup the form offers, from the public settings; the API has the final say.
+  const minPickup = minute ? new Date(minute + settings.minLeadMinutes * 60_000) : null;
+  const maxPickup = minute ? new Date(minute + settings.maxAdvanceDays * DAY) : null;
   const minReturn = pickupAt ? new Date(new Date(pickupAt).getTime() + HOUR) : minPickup;
 
   const types = useQuery('vehicle-types', () => api<VehicleType[]>('/vehicle-types'));
@@ -115,7 +120,8 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
     if (chip === 'package' && !packageId) errs.package = 'Package is required';
     if (chip === 'hourly' && !planId) errs.plan = 'Duration is required';
     if (!pickupAt) errs.pickupAt = 'Pickup date and time is required';
-    else if (minPickup && new Date(pickupAt) < minPickup) errs.pickupAt = `Pickup must be at least ${MIN_LEAD_MINUTES} minutes from now`;
+    else if (minPickup && new Date(pickupAt) < minPickup) errs.pickupAt = leadMessage(settings);
+    else if (maxPickup && new Date(pickupAt) > maxPickup) errs.pickupAt = `We take bookings up to ${settings.maxAdvanceDays} days ahead`;
     if (needsReturn) {
       if (!returnAt) errs.returnAt = 'Return date and time is required';
       else if (pickupAt && new Date(returnAt).getTime() - new Date(pickupAt).getTime() < HOUR) errs.returnAt = 'Return must be at least one hour after pickup';
@@ -198,10 +204,10 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
             </span>
             <p className="text-lg font-bold">Multi-city booking is coming soon</p>
             <p className="max-w-md text-sm text-secondary">We are still building online booking for trips with several stops. Call us and we will plan the route and price it for you.</p>
-            <a href={telHref(SUPPORT_PHONE)} className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-primary px-6 text-sm font-bold text-white hover:bg-primary-dark" data-testid="multi-city-call">
+            <SupportPhone className="inline-flex min-h-11 items-center gap-2 rounded-pill bg-primary px-6 text-sm font-bold text-white hover:bg-primary-dark" testId="multi-city-call">
               <Icon name="phone" size={16} />
-              Call {SUPPORT_PHONE}
-            </a>
+              Call{' '}
+            </SupportPhone>
           </div>
         ) : (
           <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -308,6 +314,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
                 if (iso && needsReturn && !returnAt) setOpenReturn((n) => n + 1);
               }}
               min={minPickup}
+              max={maxPickup}
               error={errors.pickupAt}
               openSignal={openPickup}
               testId="search-pickup-at"

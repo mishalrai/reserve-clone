@@ -31,11 +31,12 @@ export const ENGINES: { value: EngineType; label: string }[] = [
 ];
 export const ENGINE_LABEL: Record<EngineType, string> = { PETROL: 'Petrol', DIESEL: 'Diesel', ELECTRIC: 'Electric' };
 
-export const SORTS: { value: SortKey; label: string; group: 'Price' | 'Year' }[] = [
-  { value: 'price_asc', label: 'Low to high', group: 'Price' },
-  { value: 'price_desc', label: 'High to low', group: 'Price' },
-  { value: 'year_desc', label: 'Newest first', group: 'Year' },
-  { value: 'year_asc', label: 'Oldest first', group: 'Year' },
+/** The API takes exactly one `sort`, so these are four choices of one setting, not two settings. */
+export const SORTS: { value: SortKey; label: string }[] = [
+  { value: 'price_asc', label: 'Price: low to high' },
+  { value: 'price_desc', label: 'Price: high to low' },
+  { value: 'year_desc', label: 'Year: newest first' },
+  { value: 'year_asc', label: 'Year: oldest first' },
 ];
 
 /** Everything a search needs. It lives in the URL, so a results page can be shared or reloaded. */
@@ -91,6 +92,44 @@ export function parseSearch(q: URLSearchParams): { state: SearchState | null; pr
       page: Number.isInteger(page) && page >= 1 ? page : 1,
     },
   };
+}
+
+/**
+ * Whatever a search link does say, when it is not a complete search (typically: no date yet).
+ * Used to pre-fill the form instead of starting the customer from nothing.
+ */
+export interface PartialSearch {
+  service?: ServiceSlug;
+  from?: string;
+  to?: string;
+  packageId?: string;
+  planId?: string;
+  vehicleTypeId?: string;
+}
+
+export function partialSearch(q: URLSearchParams): PartialSearch {
+  const raw = q.get('service');
+  const service = raw && raw in SERVICES ? (raw as ServiceSlug) : undefined;
+  return {
+    service,
+    from: idLike(q.get('from')),
+    to: service === 'one-way' || service === 'round-trip' ? idLike(q.get('to')) : undefined,
+    packageId: service === 'package' ? idLike(q.get('package')) : undefined,
+    planId: service === 'hourly' ? idLike(q.get('plan')) : undefined,
+    vehicleTypeId: idLike(q.get('type')),
+  };
+}
+
+/** A link to the search page with the trip filled in but no date: the form opens asking for one. */
+export function searchFormHref(p: PartialSearch): string {
+  const q = new URLSearchParams();
+  if (p.service) q.set('service', p.service);
+  if (p.from) q.set('from', p.from);
+  if (p.to) q.set('to', p.to);
+  if (p.packageId) q.set('package', p.packageId);
+  if (p.planId) q.set('plan', p.planId);
+  if (p.vehicleTypeId) q.set('type', p.vehicleTypeId);
+  return `/search?${q.toString()}`;
 }
 
 export function searchHref(s: SearchState): string {

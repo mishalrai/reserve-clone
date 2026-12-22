@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { API_BASE, API_DIR, API_ENV, WEB_DIR, WEB_ENV, WEB_MODE, WEB_ORIGIN, WEB_PORT } from './support/env';
 
 /**
- * Customer-side end-to-end suite.
+ * End-to-end suite: the customer site (tests/*.spec.ts) and the admin dashboard (tests/admin/).
  *
  *   pnpm --filter @sawari/e2e test            everything (needs the PostgreSQL database sawari_e2e)
  *   pnpm --filter @sawari/e2e test:chromium   the Chromium project only
@@ -12,8 +12,12 @@ import { API_BASE, API_DIR, API_ENV, WEB_DIR, WEB_ENV, WEB_MODE, WEB_ORIGIN, WEB
  * database, upload directory and Next.js build directory; a stack that is already running on
  * those ports is reused outside CI.
  */
+/** Viewport projects: tests/responsive/ (customer pages) and tests/admin/responsive/ (admin pages). */
 const RESPONSIVE = /responsive\/.*\.spec\.ts/;
-/** The main regression runs in every browser; everything else in Chromium only. */
+/**
+ * The two main regressions, tests/journey.spec.ts (customer) and tests/admin/journey.spec.ts
+ * (admin), run in every browser; everything else in Chromium only.
+ */
 const CROSS_BROWSER = /journey\.spec\.ts/;
 
 const viewport = (name: string, width: number, height: number) => ({

@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Icon, type IconName } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/toast';
-import { SUPPORT_PHONE, telHref } from '@/lib/config';
+import { useSettings } from '@/components/settings-provider';
+import { telHref } from '@/lib/config';
 import { useDismiss } from '@/lib/hooks';
 import { Logo } from './logo';
 
@@ -36,6 +37,7 @@ const initials = (name: string) =>
 
 export function Header() {
   const { status, user, unread, openAuth, signOut } = useAuth();
+  const { supportPhone } = useSettings();
   const router = useRouter();
   const pathname = usePathname();
   const toast = useToast();
@@ -75,12 +77,12 @@ export function Header() {
 
         <div className="flex items-center gap-2 md:gap-3">
           <a
-            href={telHref(SUPPORT_PHONE)}
+            href={telHref(supportPhone)}
             className="hidden items-center gap-2 rounded-pill bg-tint px-4 py-2 text-sm font-bold text-primary-dark sm:inline-flex"
             data-testid="support-phone"
           >
             <Icon name="phone" size={16} />
-            {SUPPORT_PHONE}
+            {supportPhone}
           </a>
 
           {status === 'loading' && <span className="h-10 w-24 animate-pulse rounded-btn bg-field" aria-hidden="true" />}
@@ -174,9 +176,9 @@ export function Header() {
               {l.label}
             </Link>
           ))}
-          <a href={telHref(SUPPORT_PHONE)} className="flex min-h-11 items-center gap-3 rounded-btn px-2 text-sm font-bold text-primary">
+          <a href={telHref(supportPhone)} className="flex min-h-11 items-center gap-3 rounded-btn px-2 text-sm font-bold text-primary">
             <Icon name="phone" size={18} />
-            {SUPPORT_PHONE}
+            {supportPhone}
           </a>
           <hr className="my-2 border-line/60" />
           {status === 'anon' && (

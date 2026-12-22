@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { SupportLine } from '@/components/layout/support-contact';
 import { CostBreakdown, TermBadges, TermsLists } from '@/components/search/vehicle-card';
+import { useSettings } from '@/components/settings-provider';
 import { VehiclePhoto } from '@/components/search/vehicle-art';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -11,14 +13,17 @@ import { Icon } from '@/components/ui/icons';
 import { Alert, Badge, Card, EmptyState, PageLoading, Row } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { METHOD_LABEL, PAYMENT_STATUS_LABEL, STATUS_LABEL, routeLine, serviceLine, statusTone } from '@/lib/booking';
+import { METHOD_LABEL, PAYMENT_STATUS_LABEL, STATUS_LABEL, routeLine, searchAgainHref, serviceLine, statusTone } from '@/lib/booking';
 import { telHref } from '@/lib/config';
 import { useQuery } from '@/lib/hooks';
 import { formatMoney } from '@/lib/money';
 import { ENGINE_LABEL } from '@/lib/search';
+import { refundPolicy } from '@/lib/settings';
 import { formatDateTime } from '@/lib/time';
 import type { Booking, BookingStatus, CancellationQuote, PaymentRow } from '@/lib/types';
 
+/** Finished one way or another: the same trip can be searched for again. */
+const REBOOKABLE: BookingStatus[] = ['COMPLETED', 'CANCELLED', 'EXPIRED', 'REJECTED', 'NO_SHOW'];
 const CANCELLABLE: BookingStatus[] = ['HELD', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION', 'CONFIRMED'];
 const REFUND_STATUS: Record<string, string> = { REQUESTED: 'Requested', APPROVED: 'Approved', REJECTED: 'Declined', SETTLED: 'Paid back' };
 const h2 = 'text-lg font-bold';
@@ -51,7 +56,9 @@ export function BookingDetail({ id }: { id: string }) {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        <Alert title="This booking could not be loaded">{errorMessage(query.error)}</Alert>
+        <Alert title="This booking could not be loaded">
+          {errorMessage(query.error)} If you need help with a booking in the meantime, <SupportLine />.
+        </Alert>
         <div>
           <Button variant="outline" onClick={query.reload}>
             Try again
@@ -191,7 +198,7 @@ export function BookingDetail({ id }: { id: string }) {
           <Card className="p-5" data-testid="booking-payment">
             <h2 className={h2}>Price and payment</h2>
             <div className="mt-3">
-              <CostBreakdown price={b.price} />
+              <CostBreakdown price={b.price} promoLabel={b.promoCode ? `Promo ${b.promoCode}` : undefined} />
             </div>
             <dl className="mt-3 border-t border-line/50 pt-3">
               <Row label="Payment method">{b.payment.method ? METHOD_LABEL[b.payment.method] : 'Not chosen yet'}</Row>
@@ -262,7 +269,11 @@ export function BookingDetail({ id }: { id: string }) {
               </Button>
             </Card>
           )}
-          {b.status === 'COMPLETED' && <LinkButton href="/" variant="outline">Book another trip</LinkButton>}
+          {REBOOKABLE.includes(b.status) && (
+            <LinkButton href={searchAgainHref(b)} variant="outline" data-testid="booking-book-again">
+              Book again
+            </LinkButton>
+          )}
         </div>
       </div>
 
@@ -290,6 +301,11 @@ function CancelDialog({ booking, onClose, onCancelled }: { booking: Booking; onC
   const [error, setError] = useState<string | null>(null);
   const q = quote.data;
   const paid = booking.payment.paidPaisa - booking.payment.refundedPaisa;
+  const settings = useSettings();
+  // The rules behind the figure, written from the same tiers the API applies. Only the rules for
+  // how this booking was paid are listed, and only when the settings could actually be read.
+  const policy = refundPolicy(settings);
+  const rules = !settings.live || paid <= 0 ? [] : booking.payment.plan === 'ADVANCE' ? policy.advance : policy.full;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -319,7 +335,7 @@ function CancelDialog({ booking, onClose, onCancelled }: { booking: Booking; onC
       ) : !q.allowed ? (
         <div className="flex flex-col gap-3" data-testid="cancel-not-allowed">
           <Alert tone="warn" title="This booking can no longer be cancelled online">
-            The pickup time has passed or the trip has already started. Please contact support.
+            The pickup time has passed or the trip has already started. To change this booking, <SupportLine />.
           </Alert>
           <Button variant="outline" onClick={onClose}>
             Close
@@ -338,6 +354,16 @@ function CancelDialog({ booking, onClose, onCancelled }: { booking: Booking; onC
               {q.rule}.{q.hoursBeforePickup > 0 && ` Pickup is in about ${q.hoursBeforePickup >= 48 ? `${Math.floor(q.hoursBeforePickup / 24)} days` : `${Math.floor(q.hoursBeforePickup)} hours`}.`}
               {q.refundPaisa > 0 && ' Refunds go back to the account you paid from after our finance team approves them.'}
             </p>
+            {rules.length > 0 && (
+              <div className="mt-3 border-t border-line/50 pt-3 text-xs text-secondary" data-testid="cancel-policy">
+                <p className="font-semibold text-ink">{booking.payment.plan === 'ADVANCE' ? 'How refunds work for an advance' : 'How refunds work when you paid in full'}</p>
+                <ul className="mt-1 list-disc pl-4">
+                  {rules.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
           {error && <Alert testId="cancel-error">{error}</Alert>}
           <Textarea label="Why are you cancelling?" required value={reason} onChange={(e) => setReason(e.target.value)} error={reasonError} maxLength={300} data-testid="cancel-reason" />

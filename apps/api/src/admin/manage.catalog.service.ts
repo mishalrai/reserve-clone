@@ -134,8 +134,19 @@ export class ManageCatalogService {
   async createRoute(actor: AuthUser, data: { fromCityId: string; toCityId: string; distanceKm: number; durationMin: number; bothDirections?: boolean }) {
     const { bothDirections, ...route } = data;
     if (route.fromCityId === route.toCityId) throw new BadRequestException('A route must connect two different cities');
-    await this.city(route.fromCityId, 'fromCityId');
-    await this.city(route.toCityId, 'toCityId');
+    const from = await this.city(route.fromCityId, 'fromCityId');
+    const to = await this.city(route.toCityId, 'toCityId');
+    const exists = () =>
+      new ConflictException({ statusCode: 409, code: 'ROUTE_EXISTS', message: `A route from ${from.name} to ${to.name} already exists. Edit that route instead of adding it again.` });
+    if (await this.prisma.route.findUnique({ where: { fromCityId_toCityId: { fromCityId: route.fromCityId, toCityId: route.toCityId } }, select: { id: true } })) throw exists();
+    return this.runRouteCreate(actor, route, bothDirections).catch((e: unknown) => {
+      // Two requests for the same pair at once: the unique index decides, and the loser gets the same answer.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw exists();
+      throw e;
+    });
+  }
+
+  private runRouteCreate(actor: AuthUser, route: { fromCityId: string; toCityId: string; distanceKm: number; durationMin: number }, bothDirections?: boolean) {
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.route.create({ data: route, include: routeInclude });
       await this.audit.log({ actor, action: 'route.created', targetType: 'Route', targetId: created.id, meta: { fromCityId: route.fromCityId, toCityId: route.toCityId } }, tx);

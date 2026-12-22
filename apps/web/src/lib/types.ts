@@ -138,8 +138,11 @@ export interface Booking {
   pickupAt: string;
   returnAt: string | null;
   etaAt: string | null;
+  tourPackageId: string | null;
   packageTitle: string | null;
+  hourlyPlanId: string | null;
   hourlyPlanName: string | null;
+  hotDealId: string | null;
   passengers: number | null;
   contact: { name: string | null; phone: string | null; email: string | null };
   pickupPoint: string | null;
@@ -149,6 +152,8 @@ export interface Booking {
   vehicle: Vehicle;
   terms: ServiceTerms;
   price: Price;
+  /** The promo code applied to this booking, as typed; null when there is none. */
+  promoCode: string | null;
   payment: {
     method: PaymentMethod | null;
     plan: PaymentPlan | null;

@@ -1,5 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, VehicleStatus } from '@prisma/client';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, ReviewStatus, VehicleDocument, VehicleStatus } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { fileUrl } from '../catalog/views';
 import { AuthUser } from '../common/decorators';
@@ -19,6 +19,17 @@ const vehicleInclude = {
 type AdminVehicle = Prisma.VehicleGetPayload<{ include: typeof vehicleInclude }>;
 
 const MAX_IMAGES = 8;
+
+/** The paperwork kept for a vehicle. The column is free text; this list is what the API accepts. */
+export const VEHICLE_DOCUMENT_TYPES = ['BLUEBOOK', 'INSURANCE', 'PERMIT', 'OTHER'] as const;
+export type VehicleDocumentType = (typeof VEHICLE_DOCUMENT_TYPES)[number];
+/** Storage purpose of vehicle paperwork. The file endpoint serves these only to staff who may see vehicles. */
+export const VEHICLE_DOCUMENT_PURPOSE = 'vehicledoc';
+const MAX_PENDING_DOCUMENTS = 10;
+
+const conflict = (code: string, message: string) => new ConflictException({ statusCode: 409, code, message });
+/** Refused because the same person would be both submitting and checking the paperwork. */
+const ownWork = (message: string) => new ForbiddenException({ statusCode: 403, code: 'SEPARATION_OF_DUTIES', message });
 
 @Injectable()
 export class FleetService {
@@ -41,7 +52,7 @@ export class FleetService {
     return supplier;
   }
 
-  async updateSupplier(actor: AuthUser, id: string, data: { name?: string; phone?: string; email?: string; isActive?: boolean }) {
+  async updateSupplier(actor: AuthUser, id: string, data: { name?: string; phone?: string | null; email?: string | null; isActive?: boolean }) {
     const supplier = await this.prisma.supplier.update({ where: { id }, data });
     await this.audit.log({ actor, action: 'supplier.updated', targetType: 'Supplier', targetId: id, meta: data });
     return supplier;
@@ -75,9 +86,12 @@ export class FleetService {
     return driver;
   }
 
-  async updateDriver(actor: AuthUser, id: string, data: { fullName?: string; phone?: string; licenseNumber?: string; licenseExpiresOn?: Date; supplierId?: string; status?: 'ACTIVE' | 'INACTIVE' }) {
+  async updateDriver(actor: AuthUser, id: string, data: { fullName?: string; phone?: string; licenseNumber?: string; licenseExpiresOn?: Date | null; supplierId?: string | null; status?: 'ACTIVE' | 'INACTIVE' }) {
+    if (data.supplierId && !(await this.prisma.supplier.findUnique({ where: { id: data.supplierId } }))) throw new BadRequestException('Unknown supplier');
     const driver = await this.prisma.driver.update({ where: { id }, data });
-    await this.audit.log({ actor, action: 'driver.updated', targetType: 'Driver', targetId: id, meta: { fields: Object.keys(data) } });
+    // Only what the request actually sent; a field sent as null (cleared) counts, one left out does not.
+    const fields = Object.entries(data).filter(([, v]) => v !== undefined).map(([k]) => k);
+    await this.audit.log({ actor, action: 'driver.updated', targetType: 'Driver', targetId: id, meta: { fields } });
     return driver;
   }
 
@@ -161,6 +175,82 @@ export class FleetService {
     await this.prisma.vehicleImage.delete({ where: { id: imageId } });
     await this.storage.remove(image.fileId);
     await this.audit.log({ actor, action: 'vehicle.image_removed', targetType: 'Vehicle', targetId: vehicleId });
+  }
+
+  // ───────────── vehicle paperwork ─────────────
+
+  private documentView(d: VehicleDocument) {
+    return { id: d.id, vehicleId: d.vehicleId, type: d.type, status: d.status, expiresOn: d.expiresOn, reviewNote: d.reviewNote, reviewedAt: d.reviewedAt, createdAt: d.createdAt, file: `/api/v1/files/${d.fileId}` };
+  }
+
+  async vehicleDocuments(vehicleId: string) {
+    if (!(await this.prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } }))) throw new NotFoundException('Vehicle not found');
+    const rows = await this.prisma.vehicleDocument.findMany({ where: { vehicleId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+    return rows.map((d) => this.documentView(d));
+  }
+
+  /** Stores the file privately and queues the document for review. */
+  async addVehicleDocument(actor: AuthUser, vehicleId: string, file: Buffer, input: { type: VehicleDocumentType; expiresOn?: Date }) {
+    if (!(await this.prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { id: true } }))) throw new NotFoundException('Vehicle not found');
+    if (input.expiresOn && input.expiresOn <= new Date()) throw new BadRequestException('This document has expired');
+    const stored = await this.storage.save(file, { ownerUserId: actor.id, purpose: VEHICLE_DOCUMENT_PURPOSE, visibility: 'PRIVATE' });
+    try {
+      const doc = await this.prisma.$transaction(async (tx) => {
+        // Same per-vehicle lock as availability blocks, so the pending limit holds under parallel uploads.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'vehicle:' + vehicleId}))::text`;
+        const open = await tx.vehicleDocument.count({ where: { vehicleId, status: 'PENDING' } });
+        if (open >= MAX_PENDING_DOCUMENTS) throw conflict('TOO_MANY_PENDING', 'This vehicle already has documents waiting for review');
+        const created = await tx.vehicleDocument.create({ data: { vehicleId, type: input.type, fileId: stored.id, expiresOn: input.expiresOn, uploadedById: actor.id } });
+        await this.audit.log({ actor, action: 'vehicle.document_added', targetType: 'VehicleDocument', targetId: created.id, meta: { vehicleId, type: input.type, expiresOn: input.expiresOn?.toISOString() ?? null } }, tx);
+        return created;
+      });
+      return this.documentView(doc);
+    } catch (e) {
+      await this.storage.remove(stored.id);
+      throw e;
+    }
+  }
+
+  async vehicleDocumentQueue(q: { status?: ReviewStatus; take: number; skip: number }) {
+    const where: Prisma.VehicleDocumentWhereInput = { status: q.status ?? 'PENDING' };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.vehicleDocument.findMany({
+        where,
+        include: { vehicle: { select: { id: true, name: true, plateNumber: true, supplier: { select: { id: true, name: true } } } } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: q.take,
+        skip: q.skip,
+      }),
+      this.prisma.vehicleDocument.count({ where }),
+    ]);
+    return { items: rows.map(({ vehicle, ...d }) => ({ ...this.documentView(d), vehicle })), total };
+  }
+
+  /**
+   * One decision per document. A rejection must say why, so whoever uploads the replacement knows
+   * what was wrong. Whoever uploaded a document cannot approve it (they may reject it, which
+   * only withdraws their own upload).
+   */
+  async reviewVehicleDocument(actor: AuthUser, id: string, approve: boolean, note?: string) {
+    if (!approve && !note) throw new BadRequestException('Say why the document is not accepted');
+    const pending = await this.prisma.vehicleDocument.findUnique({ where: { id } });
+    if (!pending) throw new NotFoundException('Document not found');
+    if (pending.status !== 'PENDING') throw conflict('INVALID_STATE', 'This document is not waiting for review');
+    const own = ownWork('A document you uploaded must be approved by someone else');
+    if (approve && pending.uploadedById === actor.id) throw own;
+    if (approve && pending.expiresOn && pending.expiresOn <= new Date()) throw new BadRequestException('This document has expired');
+    const doc = await this.prisma.$transaction(async (tx) => {
+      // The conditions are repeated in the write itself, so the decision is atomic with the checks
+      // above: two reviewers cannot both decide, and an uploader can never approve their own file.
+      const res = await tx.vehicleDocument.updateMany({
+        where: { id, status: 'PENDING', ...(approve ? { OR: [{ uploadedById: null }, { uploadedById: { not: actor.id } }] } : {}) },
+        data: { status: approve ? 'APPROVED' : 'REJECTED', reviewedById: actor.id, reviewNote: note ?? null, reviewedAt: new Date() },
+      });
+      if (res.count === 0) throw conflict('INVALID_STATE', 'This document is not waiting for review');
+      await this.audit.log({ actor, action: approve ? 'vehicle.document_approved' : 'vehicle.document_rejected', targetType: 'VehicleDocument', targetId: id, meta: { vehicleId: pending.vehicleId, type: pending.type, note: note ?? null } }, tx);
+      return tx.vehicleDocument.findUniqueOrThrow({ where: { id } });
+    });
+    return this.documentView(doc);
   }
 
   async setRouteFare(actor: AuthUser, vehicleId: string, routeId: string, fare: { oneWayPaisa: number; roundTripPaisa: number; extraDayPaisa: number } | null) {

@@ -68,6 +68,8 @@ export interface ChoiceOption<V extends string = string> {
   description?: ReactNode;
   disabled?: boolean;
   testId?: string;
+  /** Drawn before the label of a segmented-control button. */
+  icon?: IconName;
 }
 
 interface GroupProps {
@@ -247,12 +249,13 @@ export function SegmentedControl<V extends string>({
             data-testid={o.testId}
             onClick={() => onChange(o.value)}
             className={cn(
-              'shrink-0 text-sm font-semibold disabled:opacity-60',
+              'inline-flex shrink-0 items-center justify-center gap-2 text-sm font-semibold disabled:opacity-60',
               variant === 'segmented'
                 ? cn('rounded-seg px-3', sz === 'sm' ? 'min-h-9 sm:min-h-7' : 'min-h-9', on ? 'bg-surface text-primary shadow-card' : 'text-secondary hover:text-ink')
                 : cn('rounded-pill border px-4', height, on ? 'border-primary bg-primary text-white' : 'border-transparent bg-tint text-primary-dark hover:brightness-95'),
             )}
           >
+            {o.icon && <Icon name={o.icon} size={16} className="shrink-0" />}
             {o.label}
           </button>
         );

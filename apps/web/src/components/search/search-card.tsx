@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker, DateTimePicker, RoutePicker, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
-import { Icon } from '@/components/ui/icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { SupportPhone } from '@/components/layout/support-contact';
@@ -29,15 +29,15 @@ export interface SearchPreset {
 }
 
 type Chip = ServiceSlug | 'multi-city';
-const TRIP_CHIPS: { id: Chip; label: string }[] = [
-  { id: 'one-way', label: 'One Way' },
-  { id: 'round-trip', label: 'Round Trip' },
-  { id: 'self-drive', label: 'Self Drive' },
-  { id: 'multi-city', label: 'Multi City' },
+const TRIP_CHIPS: { id: Chip; label: string; icon: IconName }[] = [
+  { id: 'one-way', label: 'One Way', icon: 'oneWay' },
+  { id: 'round-trip', label: 'Round Trip', icon: 'roundTrip' },
+  { id: 'self-drive', label: 'Self Drive', icon: 'steering' },
+  { id: 'multi-city', label: 'Multi City', icon: 'route' },
 ];
-const TOUR_CHIPS: { id: Chip; label: string }[] = [
-  { id: 'package', label: 'Packages' },
-  { id: 'hourly', label: 'By The Hour' },
+const TOUR_CHIPS: { id: Chip; label: string; icon: IconName }[] = [
+  { id: 'package', label: 'Packages', icon: 'suitcase' },
+  { id: 'hourly', label: 'By The Hour', icon: 'clock' },
 ];
 
 type Errors = Partial<Record<'from' | 'to' | 'pickupAt' | 'returnAt' | 'dates' | 'pickupTime' | 'returnTime' | 'city' | 'package' | 'plan', string>>;
@@ -198,8 +198,9 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
       aria-controls="search-panel"
       onClick={() => pickChip(id === 'trips' ? 'one-way' : 'package')}
       data-testid={`search-tab-${id}`}
-      className={cn('rounded-tab px-6 py-[13px] text-sm font-bold transition-colors', tab === id ? 'bg-primary text-white' : 'bg-field text-secondary hover:bg-tint')}
+      className={cn('inline-flex items-center gap-2 rounded-tab px-6 py-[13px] text-sm font-bold transition-colors', tab === id ? 'bg-primary text-white' : 'bg-field text-secondary hover:bg-tint')}
     >
+      <Icon name={id === 'trips' ? 'car' : 'mountain'} size={18} />
       {label}
     </button>
   );
@@ -216,7 +217,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
   );
 
   return (
-    <form onSubmit={submit} noValidate className={cn('relative rounded-card bg-surface p-4 shadow-card sm:p-6', floatingButton && 'pb-12 sm:pb-12')} data-testid="search-card" aria-label="Search vehicles">
+    <form onSubmit={submit} noValidate className={cn('@container relative rounded-card bg-surface p-4 shadow-card sm:p-6', floatingButton && 'pb-12 sm:pb-12')} data-testid="search-card" aria-label="Search vehicles">
       <div role="tablist" aria-label="What are you booking?" className="flex gap-2">
         {tabBtn('trips', 'Trips')}
         {tabBtn('tours', 'Tours')}
@@ -228,7 +229,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
           variant="pills"
           value={chip}
           onChange={pickChip}
-          options={(tab === 'trips' ? TRIP_CHIPS : TOUR_CHIPS).map((c) => ({ value: c.id, label: c.label, testId: `search-service-${c.id}` }))}
+          options={(tab === 'trips' ? TRIP_CHIPS : TOUR_CHIPS).map((c) => ({ value: c.id, label: c.label, icon: c.icon, testId: `search-service-${c.id}` }))}
           scroll
         />
 
@@ -245,11 +246,12 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
             </SupportPhone>
           </div>
         ) : (
-          <div className="mt-5 flex flex-col gap-2.5">
+          <div className="mt-5 flex flex-col gap-2.5 @[68rem]:flex-row @[68rem]:items-stretch">
+            {/* One row when the card is wide enough (measured on the card, so the narrower "Change" dialog keeps two rows). */}
             {/* Row 1: where. Row 2: when and what. Both rows use the compact labelled boxes. */}
             {isTrip ? (
               <>
-                <div>
+                <div className="min-w-0 @[68rem]:flex-[1.4]">
                   <RoutePicker
                     from={from}
                     to={to}
@@ -274,7 +276,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
                 </div>
               </>
             ) : (
-              <div className="seg grid gap-2.5 sm:grid-cols-2">
+              <div className="seg grid min-w-0 gap-2.5 sm:grid-cols-2 @[68rem]:flex-[1.7]">
                 <Select
                   label="City"
                   value={cityId}
@@ -327,7 +329,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
             )}
 
             {needsReturn ? (
-              <div className="seg grid gap-2.5 lg:grid-cols-[2fr_1fr]">
+              <div className="seg grid min-w-0 gap-2.5 lg:grid-cols-[2fr_1fr] @[68rem]:flex-[2.6] @[68rem]:grid-cols-[1.9fr_1fr]">
                 <DateRangePicker
                   label="Departure – return"
                   value={days}
@@ -347,7 +349,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
                 <div>{typeSelect}</div>
               </div>
             ) : (
-              <div className="seg grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="seg grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 @[68rem]:flex-[2.5] @[68rem]:grid-cols-[1.55fr_0.6fr_1.15fr]">
                 <DateTimePicker
                   label="Departure"
                   value={pickupAt}

@@ -213,7 +213,7 @@ interface RoutePickerProps {
 export function RoutePicker({ from, to, onFrom, onTo, onSwap, destinationDisabled, fromError, toError }: RoutePickerProps) {
   const canSwap = !destinationDisabled && Boolean(from || to);
   return (
-    <div className="relative grid grid-cols-2 divide-x divide-line rounded-card border border-line bg-surface" role="group" aria-label="Route" data-testid="route-picker">
+    <div className="relative grid h-full grid-cols-2 divide-x divide-line rounded-card border border-line bg-surface" role="group" aria-label="Route" data-testid="route-picker">
       <RouteHalf label="Origin" placeholder="Pickup city, airport, hotel" value={from} onChange={onFrom} error={fromError} testId="search-from" align="start" />
       <RouteHalf
         label="Destination"
@@ -234,7 +234,7 @@ export function RoutePicker({ from, to, onFrom, onTo, onSwap, destinationDisable
         aria-label="Swap origin and destination"
         title="Swap origin and destination"
         data-testid="route-swap"
-        className="absolute left-1/2 top-[25px] z-10 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-btn bg-ink text-white shadow-card transition-transform hover:bg-primary active:scale-95 disabled:bg-muted"
+        className="absolute left-1/2 top-1/2 z-10 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-btn bg-ink text-white shadow-card transition-transform hover:bg-primary active:scale-95 disabled:bg-muted"
       >
         <Icon name="swap" size={16} />
       </button>

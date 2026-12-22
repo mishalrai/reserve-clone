@@ -31,7 +31,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="mx-auto -mt-24 max-w-[1100px] px-4 md:-mt-28">
+      <div className="mx-auto -mt-24 max-w-[1240px] px-4 md:-mt-28">
         <HomeSearchCard />
       </div>
 

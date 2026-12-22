@@ -1,56 +1,33 @@
-'use client';
-
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { VehicleArt } from '@/components/search/vehicle-art';
 import { Icon } from '@/components/ui/icons';
 
 export type JourneyStep = { title: string; text: string };
 
 /*
- * The four steps of a booking, drawn as one road. A kilometre stone marks each step and a
- * small car drives the length of the road once, the first time the section is scrolled into
- * view. Under each stone is a miniature of what that step looks like on the site. The
+ * The four steps of a booking, side by side on one surface. Each step has its number, a
+ * title, one line of text and a miniature of what that step looks like on the site. The
  * miniatures are drawings: they are hidden from assistive technology and the words carry
- * the meaning. The road, the car and the stones are styled in globals.css (`.journey-*`).
+ * the meaning.
  */
 export function Journey({ steps, hold }: { steps: JourneyStep[]; hold: string }) {
-  const ref = useRef<HTMLOListElement>(null);
-  const [seen, setSeen] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setSeen(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.3 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
   const scenes: ReactNode[] = [<SearchScene key="s" />, <ChooseScene key="c" />, <ReserveScene key="r" hold={hold} />, <PayScene key="p" />];
 
   return (
-    <ol ref={ref} data-seen={seen} className="journey relative grid overflow-hidden rounded-card bg-surface shadow-card lg:grid-cols-4">
-      <li aria-hidden="true" className="journey-road" role="presentation">
-        <Car />
-      </li>
+    <ol className="grid divide-y divide-line rounded-card bg-surface shadow-card lg:grid-cols-4 lg:divide-x lg:divide-y-0">
       {steps.map((s, i) => (
-        <li key={s.title} className="relative flex flex-col gap-4 py-5 pl-[5.25rem] pr-4 sm:flex-row sm:items-start sm:gap-6 lg:flex-col lg:items-stretch lg:gap-5 lg:px-5 lg:pb-5 lg:pt-[5.25rem]">
-          <span aria-hidden="true" className="journey-stone" style={{ transitionDelay: `${250 + i * 620}ms` }}>
-            {i + 1}
-          </span>
-          <div className="sm:flex-1 lg:flex-none">
-            <h3 className="text-lg font-extrabold leading-tight">
-              <span className="sr-only">Step {i + 1}: </span>
-              {s.title}
-            </h3>
-            <p className="mt-1 text-sm text-secondary">{s.text}</p>
+        <li key={s.title} className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:gap-6 lg:flex-col lg:items-stretch lg:gap-5">
+          <div className="flex gap-3 sm:flex-1 lg:flex-none">
+            <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-btn bg-tint text-sm font-extrabold text-primary">
+              {i + 1}
+            </span>
+            <div>
+              <h3 className="text-lg font-extrabold leading-8">
+                <span className="sr-only">Step {i + 1}: </span>
+                {s.title}
+              </h3>
+              <p className="mt-1 text-sm text-secondary">{s.text}</p>
+            </div>
           </div>
           <div aria-hidden="true" className="flex h-36 select-none flex-col justify-center rounded-card border border-line bg-page p-3 sm:w-64 sm:flex-none lg:mt-auto lg:w-auto">
             {scenes[i]}
@@ -58,19 +35,6 @@ export function Journey({ steps, hold }: { steps: JourneyStep[]; hold: string })
         </li>
       ))}
     </ol>
-  );
-}
-
-/** The car, seen from above and heading right. Turned to head down the page on narrow screens. */
-function Car() {
-  return (
-    <svg className="journey-car" viewBox="0 0 40 20" width="40" height="20">
-      <rect x="1" y="2" width="38" height="16" rx="4" fill="#fff" />
-      <path d="M24 4.500h5.500c1.500 1.500 2 3.500 2 5.500s-.500 4-2 5.500H24c.800-1.700 1.200-3.500 1.200-5.500S24.800 6.200 24 4.500Z" fill="#264BC8" />
-      <path d="M8 4.500h4.500c-.600 1.700-.900 3.500-.900 5.500s.300 3.800.900 5.500H8c-.800-1.700-1.200-3.500-1.200-5.500S7.200 6.200 8 4.500Z" fill="#264BC8" opacity=".55" />
-      <rect x="36" y="3.500" width="3" height="3.500" rx="1" fill="#FFD166" />
-      <rect x="36" y="13" width="3" height="3.500" rx="1" fill="#FFD166" />
-    </svg>
   );
 }
 
@@ -134,7 +98,7 @@ function ReserveScene({ hold }: { hold: string }) {
       </p>
       <p className="mt-1 text-xl font-extrabold leading-tight tabular-nums">{hold}</p>
       <div className="mt-3 h-1.5 rounded-[2px] bg-tint">
-        <div className="journey-hold h-full rounded-[2px] bg-primary" />
+        <div className="h-full w-[62%] rounded-[2px] bg-primary" />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { DriverStatus, EngineType, GearType, VehicleStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
@@ -6,6 +6,7 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsDate, IsEmail, IsEnum, IsIn, IsInt,
 import { PHONE_RE } from '../auth/dto';
 import { AuthUser, CurrentUser, Permissions } from '../common/decorators';
 import { PageQuery, paged } from '../common/pagination';
+import { can } from '../rbac/permissions';
 import { singleUpload } from '../users/users.controller';
 import { FleetService } from './fleet.service';
 
@@ -103,6 +104,11 @@ class CalendarQuery {
   @Type(() => Date) @IsDate() to: Date;
 }
 
+/** Rates and discounts are prices: changing them needs the pricing permission as well as the vehicle one. */
+function requirePricingFor(user: AuthUser, dto: { selfDriveDailyPaisa?: number | null; discountBps?: number }): void {
+  if ((dto.selfDriveDailyPaisa !== undefined || dto.discountBps !== undefined) && !can(user.role, 'pricing.manage')) throw new ForbiddenException();
+}
+
 @ApiTags('admin: fleet')
 @ApiBearerAuth()
 @Controller('admin')
@@ -171,12 +177,14 @@ export class FleetController {
   @Post('vehicles')
   @Permissions('vehicles.manage')
   createVehicle(@CurrentUser() user: AuthUser, @Body() dto: VehicleDto) {
+    requirePricingFor(user, dto);
     return this.fleet.createVehicle(user, dto);
   }
 
   @Patch('vehicles/:id')
   @Permissions('vehicles.manage')
   updateVehicle(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: VehiclePatchDto) {
+    requirePricingFor(user, dto);
     return this.fleet.updateVehicle(user, id, dto);
   }
 

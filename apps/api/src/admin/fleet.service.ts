@@ -127,7 +127,7 @@ export class FleetService {
     if (!data.selfDrive && data.withDriver === false) throw new BadRequestException('A vehicle must be offered with a driver, for self-drive, or both');
     // New vehicles start unlisted; making one bookable is a separate, deliberate step.
     const v = await this.prisma.vehicle.create({ data: { ...data, status: 'INACTIVE' }, include: vehicleInclude });
-    await this.audit.log({ actor, action: 'vehicle.created', targetType: 'Vehicle', targetId: v.id, meta: { plate: v.plateNumber } });
+    await this.audit.log({ actor, action: 'vehicle.created', targetType: 'Vehicle', targetId: v.id, meta: { plate: v.plateNumber, selfDriveDailyPaisa: v.selfDriveDailyPaisa, discountBps: v.discountBps } });
     return this.view(v);
   }
 
@@ -141,7 +141,7 @@ export class FleetService {
     if (next.selfDrive && !next.selfDriveDailyPaisa) throw new BadRequestException('Self-drive vehicles need a daily rate');
     if (!next.selfDrive && !next.withDriver) throw new BadRequestException('A vehicle must be offered with a driver, for self-drive, or both');
     const v = await this.prisma.vehicle.update({ where: { id }, data, include: vehicleInclude });
-    await this.audit.log({ actor, action: 'vehicle.updated', targetType: 'Vehicle', targetId: id, meta: { fields: Object.keys(given), status: data.status } });
+    await this.audit.log({ actor, action: 'vehicle.updated', targetType: 'Vehicle', targetId: id, meta: { fields: Object.keys(given), status: data.status, selfDriveDailyPaisa: given.selfDriveDailyPaisa as number | null | undefined, discountBps: given.discountBps as number | undefined } });
     return this.view(v);
   }
 

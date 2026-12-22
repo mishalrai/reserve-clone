@@ -92,7 +92,7 @@ const pickCookie = (res: request.Response): string => {
 /** Registers and verifies a customer through the public API. */
 export async function signUpCustomer(t: TestApp, email = uniqueEmail(), fullName = 'Test Customer'): Promise<Signed> {
   await t.http.post('/api/v1/auth/register').send({ fullName, email, password: PASSWORD }).expect(202);
-  const res = await t.http.post('/api/v1/auth/verify-email').send({ email, code: await lastCode(t, email) }).expect(200);
+  const res = await t.http.post('/api/v1/auth/verify-email').send({ email, code: await lastCode(t, email), password: PASSWORD }).expect(200);
   const user = await t.prisma.user.findUniqueOrThrow({ where: { email } });
   return { id: user.id, email, token: res.body.accessToken, auth: { Authorization: `Bearer ${res.body.accessToken}` }, cookie: pickCookie(res) };
 }

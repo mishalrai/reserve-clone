@@ -20,6 +20,8 @@ export class EmailDto {
 
 export class VerifyEmailDto extends EmailDto {
   @IsString() @Matches(/^\d{6}$/) code: string;
+  /** The password chosen at registration: proves the person verifying is the person who registered. */
+  @IsString() @MinLength(1) @MaxLength(128) password: string;
 }
 
 export class LoginDto extends EmailDto {

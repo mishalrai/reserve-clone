@@ -47,11 +47,20 @@ export function totp(secret: string, atMs = Date.now(), step = 30, digits = 6): 
   return code.toString().padStart(digits, '0');
 }
 
-/** Accepts the current step and one step either side to allow for clock drift. */
-export function verifyTotp(secret: string, code: string, atMs = Date.now()): boolean {
-  if (!/^\d{6}$/.test(code)) return false;
-  return [-1, 0, 1].some((drift) => totp(secret, atMs + drift * 30_000) === code);
+/**
+ * Accepts the current step and one step either side to allow for clock drift.
+ * Returns the matched step counter so the caller can refuse a code that was already used.
+ */
+export function matchTotpStep(secret: string, code: string, atMs = Date.now()): number | null {
+  if (!/^\d{6}$/.test(code)) return null;
+  for (const drift of [0, -1, 1]) {
+    const at = atMs + drift * 30_000;
+    if (totp(secret, at) === code) return Math.floor(at / 30_000);
+  }
+  return null;
 }
+
+export const verifyTotp = (secret: string, code: string, atMs = Date.now()): boolean => matchTotpStep(secret, code, atMs) !== null;
 
 export const otpauthUri = (secret: string, account: string, issuer: string): string =>
   `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(account)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;

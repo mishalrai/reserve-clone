@@ -80,7 +80,7 @@ export class AuthController {
   @Public()
   @Sensitive()
   async verifyEmail(@Body() dto: VerifyEmailDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    return this.respond(res, await this.auth.verifyEmail(dto.email, dto.code, this.client(req)));
+    return this.respond(res, await this.auth.verifyEmail(dto.email, dto.code, dto.password, this.client(req)));
   }
 
   @Post('resend-verification')

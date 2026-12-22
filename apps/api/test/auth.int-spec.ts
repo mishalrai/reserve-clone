@@ -23,7 +23,7 @@ describe('auth', () => {
       const early = await t.http.post(`${api}/login`).send({ email, password: PASSWORD }).expect(403);
       expect(early.body.code).toBe('EMAIL_NOT_VERIFIED');
 
-      const res = await t.http.post(`${api}/verify-email`).send({ email, code: await lastCode(t, email) }).expect(200);
+      const res = await t.http.post(`${api}/verify-email`).send({ email, code: await lastCode(t, email), password: PASSWORD }).expect(200);
       expect(res.body.accessToken).toEqual(expect.any(String));
       expect(res.body.refreshToken).toBeUndefined();
       const cookie = (res.headers['set-cookie'] as unknown as string[])[0];
@@ -65,8 +65,8 @@ describe('auth', () => {
       await t.http.post(`${api}/register`).send({ fullName: 'Sita Sharma', email, password: PASSWORD }).expect(202);
       const code = await lastCode(t, email);
       const wrong = code === '000000' ? '111111' : '000000';
-      for (let i = 0; i < 5; i++) await t.http.post(`${api}/verify-email`).send({ email, code: wrong }).expect(400);
-      await t.http.post(`${api}/verify-email`).send({ email, code }).expect(400);
+      for (let i = 0; i < 5; i++) await t.http.post(`${api}/verify-email`).send({ email, code: wrong, password: PASSWORD }).expect(400);
+      await t.http.post(`${api}/verify-email`).send({ email, code, password: PASSWORD }).expect(400);
     });
 
     it('does not resend a code within the cool-down', async () => {
@@ -88,8 +88,10 @@ describe('auth', () => {
     it('locks the account after repeated failures, even for the right password', async () => {
       const u = await signUpCustomer(t);
       for (let i = 0; i < 5; i++) await t.http.post(`${api}/login`).send({ email: u.email, password: 'wrong-password-1' }).expect(401);
-      const locked = await t.http.post(`${api}/login`).send({ email: u.email, password: PASSWORD }).expect(429);
-      expect(locked.body.code).toBe('LOCKED');
+      // Locked accounts answer exactly like a wrong password, and the owner is told by email.
+      const locked = await t.http.post(`${api}/login`).send({ email: u.email, password: PASSWORD }).expect(401);
+      expect(locked.body.message).toBe('Invalid email or password');
+      expect(await lastMessage(t, u.email)).toMatch(/paused/);
       await t.prisma.user.update({ where: { id: u.id }, data: { lockedUntil: new Date(Date.now() - 1000) } });
       await t.http.post(`${api}/login`).send({ email: u.email, password: PASSWORD }).expect(200);
       expect((await t.prisma.user.findUniqueOrThrow({ where: { id: u.id } })).failedLoginCount).toBe(0);
@@ -286,7 +288,8 @@ describe('auth', () => {
       const blocked = await t.http.get(`${api}/sessions`).set(auth).expect(403);
       expect(blocked.body.code).toBe('MFA_REQUIRED');
       await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: '000000' }).expect(401);
-      await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: totp(staff.secret) }).expect(204);
+      // The helper already used the current code, so use the next step's.
+      await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: totp(staff.secret, Date.now() + 30_000) }).expect(204);
       await t.http.get(`${api}/sessions`).set(auth).expect(200);
     });
 
@@ -312,6 +315,107 @@ describe('auth', () => {
       await t.http.post(`${api}/mfa/verify`).set(auth2).send({ code: enabled.body.recoveryCodes[0] }).expect(204);
       const third = await t.http.post(`${api}/login`).send({ email, password: PASSWORD }).expect(200);
       await t.http.post(`${api}/mfa/verify`).set('Authorization', `Bearer ${third.body.accessToken}`).send({ code: enabled.body.recoveryCodes[0] }).expect(401);
+    });
+  });
+
+  describe('regressions from security review', () => {
+    it('a password planted before verification never survives onto the verified account', async () => {
+      const email = uniqueEmail('victim');
+      const attackerPassword = 'planted-secret-phrase-77';
+      await t.http.post(`${api}/register`).send({ fullName: 'Attacker', email, password: attackerPassword }).expect(202);
+      // The real owner registers later; their details replace the pending ones.
+      await t.prisma.oneTimeCode.deleteMany();
+      await t.http.post(`${api}/register`).send({ fullName: 'Real Owner', email, password: PASSWORD }).expect(202);
+      const code = await lastCode(t, email);
+      // Knowing the code is not enough without the password that goes with it.
+      await t.http.post(`${api}/verify-email`).send({ email, code, password: attackerPassword }).expect(400);
+      await t.http.post(`${api}/verify-email`).send({ email, code, password: PASSWORD }).expect(200);
+      await t.http.post(`${api}/login`).send({ email, password: attackerPassword }).expect(401);
+      const me = await t.prisma.user.findUniqueOrThrow({ where: { email } });
+      expect(me.fullName).toBe('Real Owner');
+    });
+
+    it('code sign-in on a never-verified account drops the planted password and sessions', async () => {
+      const email = uniqueEmail('victim');
+      await t.http.post(`${api}/register`).send({ fullName: 'Attacker', email, password: PASSWORD }).expect(202);
+      await t.prisma.oneTimeCode.deleteMany();
+      await t.http.post(`${api}/otp/request`).send({ identifier: email }).expect(202);
+      await t.http.post(`${api}/otp/verify`).send({ identifier: email, code: await lastCode(t, email) }).expect(200);
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { email } });
+      expect(user.passwordHash).toBeNull();
+      expect(user.emailVerifiedAt).not.toBeNull();
+      await t.http.post(`${api}/login`).send({ email, password: PASSWORD }).expect(401);
+    });
+
+    it('signing in again with the password does not reset the second-factor lock', async () => {
+      const staff = await signInStaff(t, 'ADMIN');
+      const attempt = async () => {
+        const login = await t.http.post(`${api}/login`).send({ email: staff.email, password: PASSWORD }).expect(200);
+        return t.http.post(`${api}/mfa/verify`).set('Authorization', `Bearer ${login.body.accessToken}`).send({ code: '000000' });
+      };
+      for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
+      // Sixth try on yet another fresh session is locked out, even with the right code.
+      const login = await t.http.post(`${api}/login`).send({ email: staff.email, password: PASSWORD }).expect(200);
+      const res = await t.http.post(`${api}/mfa/verify`).set('Authorization', `Bearer ${login.body.accessToken}`).send({ code: totp(staff.secret, Date.now() + 30_000) });
+      expect(res.status).toBe(429);
+    });
+
+    it('an authenticator code cannot be used twice', async () => {
+      const staff = await signInStaff(t, 'ADMIN');
+      const code = totp(staff.secret, Date.now() + 30_000);
+      const a = await t.http.post(`${api}/login`).send({ email: staff.email, password: PASSWORD }).expect(200);
+      await t.http.post(`${api}/mfa/verify`).set('Authorization', `Bearer ${a.body.accessToken}`).send({ code }).expect(204);
+      const b = await t.http.post(`${api}/login`).send({ email: staff.email, password: PASSWORD }).expect(200);
+      await t.http.post(`${api}/mfa/verify`).set('Authorization', `Bearer ${b.body.accessToken}`).send({ code }).expect(401);
+    });
+
+    it('a customer promoted to staff cannot use a session opened as a customer', async () => {
+      const u = await signUpCustomer(t);
+      expect((await t.prisma.session.findFirstOrThrow({ where: { userId: u.id } })).mfaVerified).toBe(false);
+      await t.http.get(`${api}/sessions`).set(u.auth).expect(200);
+      await t.prisma.user.update({ where: { id: u.id }, data: { role: 'ADMIN' } });
+      const res = await t.http.get(`${api}/sessions`).set(u.auth).expect(403);
+      expect(res.body.code).toBe('MFA_REQUIRED');
+    });
+
+    it('counts every one of several simultaneous wrong passwords', async () => {
+      const u = await signUpCustomer(t);
+      await Promise.all(Array.from({ length: 6 }, () => t.http.post(`${api}/login`).send({ email: u.email, password: 'wrong-password-1' })));
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+      expect(user.failedLoginCount).toBe(6);
+      expect(user.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('asking for new codes does not buy more guesses', async () => {
+      const u = await signUpCustomer(t);
+      await t.prisma.oneTimeCode.deleteMany();
+      // Fifteen wrong guesses already made today, spread over earlier codes.
+      await t.prisma.oneTimeCode.createMany({
+        data: [0, 1, 2].map(() => ({ purpose: 'LOGIN' as const, identifier: u.email, userId: u.id, secretHash: 'x', attempts: 5, expiresAt: new Date(Date.now() - 1000), createdAt: new Date(Date.now() - 600_000) })),
+      });
+      const before = await t.prisma.notificationDelivery.count({ where: { recipient: u.email } });
+      await t.http.post(`${api}/otp/request`).send({ identifier: u.email }).expect(202);
+      expect(await t.prisma.notificationDelivery.count({ where: { recipient: u.email } })).toBe(before);
+    });
+
+    it('stores one-time content encrypted for real providers and erases it after sending', async () => {
+      const { NotificationsService } = await import('../src/notifications/notifications.service');
+      const svc = t.app.get(NotificationsService) as any;
+      const original = svc.email;
+      const sent: string[] = [];
+      svc.email = { name: 'fake-smtp', send: async (m: { body: string }) => void sent.push(m.body) };
+      try {
+        await svc.send('EMAIL', 'someone@example.test', 'Your code is 123456', { sensitive: true });
+        const stored = await t.prisma.notificationDelivery.findFirstOrThrow({ where: { recipient: 'someone@example.test' } });
+        expect(stored.body.startsWith('enc:')).toBe(true);
+        expect(stored.body).not.toContain('123456');
+        await t.jobs.drain();
+        expect(sent).toEqual(['Your code is 123456']);
+        const after = await t.prisma.notificationDelivery.findUniqueOrThrow({ where: { id: stored.id } });
+        expect(after).toMatchObject({ status: 'SENT', body: '[removed]' });
+      } finally {
+        svc.email = original;
+      }
     });
   });
 

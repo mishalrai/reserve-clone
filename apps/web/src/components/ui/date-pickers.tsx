@@ -627,6 +627,14 @@ export interface DateRangePickerProps extends Omit<PickerBase, 'testId' | 'data-
   fromTestId?: string;
   toTestId?: string;
   errorTestId?: string;
+  /**
+   * Times of day (`HH:MM`) for the two ends. When given, the calendar also holds a time box for
+   * each end and stays open until "Done", so days and times are all set in one place.
+   */
+  times?: { from: string; to: string };
+  onTimesChange?: (times: { from: string; to: string }) => void;
+  /** Prefix for the test ids of the time boxes and the Done button inside the calendar. */
+  timeTestId?: string;
 }
 
 /** A first and a last day in one field: type either end, or pick both from one calendar. */
@@ -650,6 +658,9 @@ export function DateRangePicker({
   fromTestId,
   toTestId,
   errorTestId,
+  times,
+  onTimesChange,
+  timeTestId,
 }: DateRangePickerProps) {
   const ids = useFieldIds(id);
   const sz = useControlSize(size);
@@ -657,9 +668,11 @@ export function DateRangePicker({
   const fromInput = useRef<HTMLInputElement>(null);
   const toInput = useRef<HTMLInputElement>(null);
   const [end, setEnd] = useState<'from' | 'to'>('from');
-  const { open, placement, anchorRef, wrapRef, surfaceRef, show: showPop, hide: hidePop } = usePopover({ width: 320, maxHeight: 440, estimate: 390 });
+  const withTimes = times !== undefined;
+  const { open, placement, anchorRef, wrapRef, surfaceRef, show: showPop, hide: hidePop } = usePopover(withTimes ? { width: 320, maxHeight: 560, estimate: 510 } : { width: 320, maxHeight: 440, estimate: 390 });
   const cal = useCalendar();
   const day = (text: string) => (parseDay(text) ? text.trim() : '');
+  const timeText = (v: string | undefined) => (v ? (HALF_HOURS.find((o) => o.value === v)?.label ?? v) : '');
   const typedFrom = useTyped(value.from, false, (text) => onChange({ from: day(text), to: value.to }));
   const typedTo = useTyped(value.to, false, (text) => onChange({ from: value.from, to: day(text) }));
 
@@ -686,7 +699,8 @@ export function DateRangePicker({
       cal.start(d, true);
     } else {
       onChange({ from: value.from, to: isoDay(d) });
-      hidePop(true);
+      // With time boxes in the calendar, it stays open so the times can be set too.
+      if (!withTimes) hidePop(true);
     }
   };
 
@@ -703,10 +717,20 @@ export function DateRangePicker({
         <div ref={anchorRef} role="group" aria-labelledby={ids.labelId} className="ctl" data-size={sz} data-invalid={error ? true : undefined} data-disabled={disabled || undefined} data-readonly={readOnly || undefined} data-open={open}>
           <CalendarButton label={label} open={open} disabled={locked} onClick={() => (open ? hidePop() : openPicker('from', true))} />
           <RangeInput {...shared} id={ids.id} ref={fromInput} placeholder={fromLabel} label={`${name}: ${fromLabel.toLowerCase()} (YYYY-MM-DD)`} testId={fromTestId} typed={typedFrom.props} onFocus={() => setEnd('from')} onPress={() => !open && openPicker('from', false)} onArrowDown={() => arrow('from')} />
+          {withTimes && value.from && times.from && (
+            <span className="ctl-affix whitespace-nowrap max-sm:hidden" data-testid={timeTestId ? `${timeTestId}-from-shown` : undefined}>
+              {timeText(times.from)}
+            </span>
+          )}
           <span className="ctl-affix" aria-hidden="true">
             –
           </span>
           <RangeInput {...shared} id={`${ids.id}-to`} ref={toInput} placeholder={toLabel} label={`${name}: ${toLabel.toLowerCase()} (YYYY-MM-DD)`} testId={toTestId} typed={typedTo.props} onFocus={() => setEnd('to')} onPress={() => !open && openPicker('to', false)} onArrowDown={() => arrow('to')} />
+          {withTimes && value.to && times.to && (
+            <span className="ctl-affix whitespace-nowrap max-sm:hidden" data-testid={timeTestId ? `${timeTestId}-to-shown` : undefined}>
+              {timeText(times.to)}
+            </span>
+          )}
           {(value.from || value.to) && !locked && (
             <button
               type="button"
@@ -735,7 +759,41 @@ export function DateRangePicker({
               note={end === 'from' ? `Choose the ${fromLabel.toLowerCase()} day.` : `Choose the ${toLabel.toLowerCase()} day.`}
             />
           </div>
+          {withTimes && (
+            <div className="flex items-end gap-2 border-t border-line bg-page p-3">
+              {(['from', 'to'] as const).map((which) => (
+                <label key={which} className="min-w-0 flex-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.04em] text-secondary">
+                  {which === 'from' ? fromLabel : toLabel} time
+                  {/* Plain bordered boxes: these must look the same whatever field style surrounds the picker. */}
+                  <span className="mt-1 flex min-h-11 items-center rounded-btn border border-line bg-surface px-2 focus-within:border-primary sm:min-h-9">
+                    <select
+                      value={times[which]}
+                      onChange={(e) => onTimesChange?.({ ...times, [which]: e.target.value })}
+                      disabled={locked}
+                      data-testid={timeTestId ? `${timeTestId}-${which}` : undefined}
+                      className="w-full min-w-0 cursor-pointer bg-transparent text-sm font-bold normal-case tracking-normal text-ink outline-none"
+                    >
+                      <option value="">Time</option>
+                      {HALF_HOURS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                </label>
+              ))}
+              <button type="button" onClick={() => hidePop(true)} data-testid={timeTestId ? `${timeTestId}-done` : undefined} className="min-h-11 shrink-0 rounded-btn bg-primary px-4 text-sm font-bold text-white hover:bg-primary-dark sm:min-h-9">
+                Done
+              </button>
+            </div>
+          )}
         </Popover>
+        {withTimes && (times.from || times.to) && (value.from || value.to) && (
+          <p className="mt-0.5 text-xs font-semibold text-secondary sm:hidden">
+            {timeText(times.from) || '—'} → {timeText(times.to) || '—'}
+          </p>
+        )}
       </div>
     </FieldShell>
   );

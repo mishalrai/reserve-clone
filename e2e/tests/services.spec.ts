@@ -3,7 +3,7 @@ import { oneWay, searchUrl } from '../support/api';
 import { bookingsOf } from '../support/db';
 import { expect, test } from '../support/fixtures';
 import { DAY, dateLabel, pickupFor, timeLabel } from '../support/time';
-import { chooseLocation, chooseOption, chosenLabel, expectCountdownRunning, fillCheckoutContact, openAs, openSelect, pickDateTime, rupees, selectOptionOf, submitSignIn } from '../support/ui';
+import { chooseLocation, chooseOption, chosenLabel, expectCountdownRunning, fillCheckoutContact, openAs, openSelect, pickDateTime, rupees, selectOptionOf, submitSignIn, pickTripRange } from '../support/ui';
 
 const SLOT = { cash: 1, roundTrip: 2, selfDrive: 3, tour: 4, hourly: 5 };
 
@@ -66,9 +66,8 @@ test('round trip: both times are searched, priced as one return fare and carried
   await form.getByTestId('search-service-round-trip').click();
   await expect(form.getByTestId('search-from')).toHaveValue('Kathmandu');
   await chooseLocation(page, 'search-to', 'Pokhara');
-  await pickDateTime(form, 'search-pickup-at', out, { alreadyOpen: true });
-  // With a return leg, choosing the pickup leads on to the return time.
-  await pickDateTime(form, 'search-return-at', back, { alreadyOpen: true });
+  // Round trip takes one departure–return range, with a time for each end.
+  await pickTripRange(form, out, back);
   await form.getByTestId('search-submit').click();
 
   await page.waitForURL(/\/search\?service=round-trip/);
@@ -103,8 +102,7 @@ test('self drive: booking is refused without an approved licence, with a link to
   await expect(form.getByTestId('search-from')).toHaveValue('Kathmandu');
   // Self-drive has no destination: the vehicle comes back to where it was collected.
   await expect(form.getByTestId('search-to')).toBeDisabled();
-  await pickDateTime(form, 'search-pickup-at', out);
-  await pickDateTime(form, 'search-return-at', back, { alreadyOpen: true });
+  await pickTripRange(form, out, back);
   await form.getByTestId('search-submit').click();
 
   await page.waitForURL(/\/search\?service=self-drive/);

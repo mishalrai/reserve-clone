@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { DateTimePicker, RoutePicker, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
+import { DateRangePicker, DateTimePicker, RoutePicker, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -12,7 +12,7 @@ import { useSettings } from '@/components/settings-provider';
 import { useMinute, useQuery } from '@/lib/hooks';
 import { searchHref, type SearchState, type ServiceSlug } from '@/lib/search';
 import { leadMessage } from '@/lib/settings';
-import { DAY, HOUR } from '@/lib/time';
+import { DAY, HOUR, dayKeyToDate, ktmDayKey, ktmParts } from '@/lib/time';
 import type { HourlyPlan, LocationRef, Paged, TourPackage, VehicleType } from '@/lib/types';
 
 export interface SearchPreset {
@@ -40,7 +40,24 @@ const TOUR_CHIPS: { id: Chip; label: string }[] = [
   { id: 'hourly', label: 'By The Hour' },
 ];
 
-type Errors = Partial<Record<'from' | 'to' | 'pickupAt' | 'returnAt' | 'city' | 'package' | 'plan', string>>;
+type Errors = Partial<Record<'from' | 'to' | 'pickupAt' | 'returnAt' | 'dates' | 'pickupTime' | 'returnTime' | 'city' | 'package' | 'plan', string>>;
+
+/** The time most trips start; offered as soon as a day is chosen so one pick is enough. */
+const DEFAULT_TIME = '10:00';
+
+const timeOf = (iso: string | null | undefined): string => {
+  if (!iso) return '';
+  const p = ktmParts(new Date(iso));
+  return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+};
+
+/** UTC ISO instant for a Kathmandu day (`YYYY-MM-DD`) and time (`HH:MM`); null until both are set. */
+function toInstant(day: string, time: string): string | null {
+  const start = day ? dayKeyToDate(day) : null;
+  const m = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!start || !m) return null;
+  return new Date(start.getTime() + (Number(m[1]) * 60 + Number(m[2])) * 60_000).toISOString();
+}
 
 /**
  * The search form. It only builds a URL: the results page reads everything from the query
@@ -54,13 +71,16 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
   const [to, setTo] = useState<PickedLocation | null>(preset?.to ?? null);
   const [pickupAt, setPickupAt] = useState<string | null>(preset?.pickupAt ?? null);
   const [returnAt, setReturnAt] = useState<string | null>(preset?.returnAt ?? null);
+  // Trips with a return pick both days from one calendar, so a day can be chosen before its time.
+  // These hold that partial input; `pickupAt` and `returnAt` stay the values that are searched.
+  const [days, setDays] = useState({ from: preset?.pickupAt ? ktmDayKey(preset.pickupAt) : '', to: preset?.returnAt ? ktmDayKey(preset.returnAt) : '' });
+  const [times, setTimes] = useState({ from: timeOf(preset?.pickupAt), to: timeOf(preset?.returnAt) });
   const [cityId, setCityId] = useState(preset?.cityId ?? '');
   const [packageId, setPackageId] = useState(preset?.packageId ?? '');
   const [planId, setPlanId] = useState(preset?.planId ?? '');
   const [vehicleTypeId, setVehicleTypeId] = useState(preset?.vehicleTypeId ?? '');
   const [errors, setErrors] = useState<Errors>({});
   const [openPickup, setOpenPickup] = useState(0);
-  const [openReturn, setOpenReturn] = useState(0);
   const [busy, startNavigation] = useTransition();
 
   const tab: 'trips' | 'tours' = chip === 'package' || chip === 'hourly' ? 'tours' : 'trips';
@@ -73,7 +93,6 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
   // Earliest and latest pickup the form offers, from the public settings; the API has the final say.
   const minPickup = minute ? new Date(minute + settings.minLeadMinutes * 60_000) : null;
   const maxPickup = minute ? new Date(minute + settings.maxAdvanceDays * DAY) : null;
-  const minReturn = pickupAt ? new Date(new Date(pickupAt).getTime() + HOUR) : minPickup;
 
   const types = useQuery('vehicle-types', () => api<VehicleType[]>('/vehicle-types'));
   const cities = useQuery(tab === 'tours' ? `cities:${chip}` : null, () => api<LocationRef[]>(chip === 'package' ? '/tour-packages/cities' : '/hourly/cities'));
@@ -96,6 +115,22 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
     };
   }, [fromTouched]);
 
+  /** Applies a change made in the range picker or a time box and works out both instants. */
+  const setTrip = (nextDays: { from: string; to: string }, nextTimes: { from: string; to: string }) => {
+    const filled = { from: nextTimes.from || (nextDays.from ? DEFAULT_TIME : ''), to: nextTimes.to || (nextDays.to ? DEFAULT_TIME : '') };
+    setDays(nextDays);
+    setTimes(filled);
+    setPickupAt(toInstant(nextDays.from, filled.from));
+    setReturnAt(toInstant(nextDays.to, filled.to));
+    setErrors((e) => ({ ...e, dates: undefined, pickupTime: undefined, returnTime: undefined }));
+  };
+  /** Keeps the day and time boxes in step when the single date-and-time picker is used. */
+  const setPickup = (iso: string | null) => {
+    setPickupAt(iso);
+    setDays((d) => ({ ...d, from: iso ? ktmDayKey(iso) : '' }));
+    setTimes((t) => ({ ...t, from: timeOf(iso) }));
+  };
+
   const pickChip = (next: Chip) => {
     setChip(next);
     setErrors({});
@@ -105,7 +140,11 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
       setPackageId('');
       setPlanId('');
     }
-    if (next !== 'round-trip' && next !== 'self-drive') setReturnAt(null);
+    if (next !== 'round-trip' && next !== 'self-drive') {
+      setReturnAt(null);
+      setDays((d) => ({ ...d, to: '' }));
+      setTimes((t) => ({ ...t, to: '' }));
+    }
   };
 
   const submit = (e: FormEvent) => {
@@ -117,15 +156,19 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
     if (!isTrip && !cityId) errs.city = 'City is required';
     if (chip === 'package' && !packageId) errs.package = 'Package is required';
     if (chip === 'hourly' && !planId) errs.plan = 'Duration is required';
-    if (!pickupAt) errs.pickupAt = 'Pickup date and time is required';
+    if (needsReturn) {
+      // One calendar for both days, then a time box for each end.
+      if (!days.from || !days.to) errs.dates = !days.from ? 'Departure and return dates are required' : 'Return date is required';
+      if (days.from && !times.from) errs.pickupTime = 'Departure time is required';
+      else if (pickupAt && minPickup && new Date(pickupAt) < minPickup) errs.pickupTime = leadMessage(settings);
+      else if (pickupAt && maxPickup && new Date(pickupAt) > maxPickup) errs.dates = `We take bookings up to ${settings.maxAdvanceDays} days ahead`;
+      if (days.to && !times.to) errs.returnTime = 'Return time is required';
+      else if (pickupAt && returnAt && new Date(returnAt).getTime() - new Date(pickupAt).getTime() < HOUR) errs.returnTime = 'Return must be at least one hour after departure';
+    } else if (!pickupAt) errs.pickupAt = 'Pickup date and time is required';
     else if (minPickup && new Date(pickupAt) < minPickup) errs.pickupAt = leadMessage(settings);
     else if (maxPickup && new Date(pickupAt) > maxPickup) errs.pickupAt = `We take bookings up to ${settings.maxAdvanceDays} days ahead`;
-    if (needsReturn) {
-      if (!returnAt) errs.returnAt = 'Return date and time is required';
-      else if (pickupAt && new Date(returnAt).getTime() - new Date(pickupAt).getTime() < HOUR) errs.returnAt = 'Return must be at least one hour after pickup';
-    }
     setErrors(errs);
-    if (Object.keys(errs).length || !pickupAt) return;
+    if (Object.keys(errs).length || !pickupAt || (needsReturn && !returnAt)) return;
 
     const state: SearchState = {
       service: chip,
@@ -283,34 +326,42 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
               </div>
             )}
 
-            <div className="seg grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            <DateTimePicker
-              label="Departure"
-              value={pickupAt}
-              onChange={(iso) => {
-                setPickupAt(iso);
-                if (iso && returnAt && new Date(returnAt).getTime() - new Date(iso).getTime() < HOUR) setReturnAt(null);
-                if (iso && needsReturn && !returnAt) setOpenReturn((n) => n + 1);
-              }}
-              min={minPickup}
-              max={maxPickup}
-              error={errors.pickupAt}
-              openSignal={openPickup}
-              testId="search-pickup-at"
-            />
-            <DateTimePicker
-              label="Return"
-              value={needsReturn ? returnAt : null}
-              onChange={setReturnAt}
-              min={minReturn}
-              disabled={!needsReturn}
-              disabledText="N/A"
-              error={errors.returnAt}
-              openSignal={openReturn}
-              testId="search-return-at"
-            />
-            <div className="sm:col-span-2 lg:col-span-1">{typeSelect}</div>
-            </div>
+            {needsReturn ? (
+              <div className="seg grid gap-2.5 lg:grid-cols-[2fr_1fr]">
+                <DateRangePicker
+                  label="Departure – return"
+                  value={days}
+                  onChange={(next) => setTrip(next, times)}
+                  min={minPickup ? ktmDayKey(minPickup) : undefined}
+                  max={maxPickup ? ktmDayKey(maxPickup) : undefined}
+                  fromLabel="Departure"
+                  toLabel="Return"
+                  times={times}
+                  onTimesChange={(next) => setTrip(days, next)}
+                  timeTestId="search-time"
+                  error={errors.dates ?? errors.pickupTime ?? errors.returnTime}
+                  fromTestId="search-pickup-date"
+                  toTestId="search-return-date"
+                  errorTestId="search-dates-error"
+                />
+                <div>{typeSelect}</div>
+              </div>
+            ) : (
+              <div className="seg grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                <DateTimePicker
+                  label="Departure"
+                  value={pickupAt}
+                  onChange={setPickup}
+                  min={minPickup}
+                  max={maxPickup}
+                  error={errors.pickupAt}
+                  openSignal={openPickup}
+                  testId="search-pickup-at"
+                />
+                <DateTimePicker label="Return" value={null} onChange={() => {}} disabled disabledText="N/A" testId="search-return-at" />
+                <div className="sm:col-span-2 lg:col-span-1">{typeSelect}</div>
+              </div>
+            )}
           </div>
         )}
       </div>

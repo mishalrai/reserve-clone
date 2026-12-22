@@ -79,6 +79,27 @@ export async function pickDateTime(scope: Page | Locator, testId: string, when: 
   await expect(trigger).toHaveAttribute('data-value', when.toISOString());
 }
 
+/**
+ * Fills the departure–return range used by round trip and self-drive. The one field holds both
+ * days and both times: the days are typed (the calendar also takes clicks), the times are
+ * chosen in the strip under the calendar, and Done closes it.
+ */
+export async function pickTripRange(scope: Page | Locator, out: Date, back: Date): Promise<void> {
+  const from = scope.getByTestId('search-pickup-date');
+  const to = scope.getByTestId('search-return-date');
+  // The field takes YYYY-MM-DD in Kathmandu time (UTC+05:45).
+  const iso = (d: Date) => new Date(d.getTime() + 345 * 60_000).toISOString().slice(0, 10);
+  await from.click();
+  await from.fill(iso(out));
+  await to.fill(iso(back));
+  await expect(from).toHaveValue(iso(out));
+  await expect(to).toHaveValue(iso(back));
+  await scope.getByTestId('search-time-from').selectOption({ label: timeLabel(out) });
+  await scope.getByTestId('search-time-to').selectOption({ label: timeLabel(back) });
+  await scope.getByTestId('search-time-done').click();
+  await expect(scope.getByTestId('search-time-done')).toBeHidden();
+}
+
 /** How to name an option of a custom select: its value, its exact label, a label pattern, or its position. */
 export type OptionChoice = string | { label: string } | { text: string | RegExp } | { index: number };
 

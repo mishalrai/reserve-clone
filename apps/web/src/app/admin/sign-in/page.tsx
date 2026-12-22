@@ -14,7 +14,23 @@ import { api } from '@/lib/api';
 import type { Me, SessionTokens } from '@/lib/types';
 
 /** Only ever continue to an address inside the admin area. */
-const safeNext = (next: string | null): string => (next && /^\/admin(\/|$)/.test(next) && !next.startsWith('/admin/sign-in') ? next : '/admin');
+/**
+ * Where to go after signing in: only a page inside /admin on this site. The value is parsed the
+ * way the browser will parse it and checked after normalising, so `/admin/../…`, backslashes or
+ * control characters cannot smuggle in another destination.
+ */
+const safeNext = (next: string | null): string => {
+  const fallback = '/admin';
+  if (!next || !next.startsWith('/') || /[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+  try {
+    const base = 'http://internal.invalid';
+    const u = new URL(next, base);
+    if (u.origin !== base || !/^\/admin(\/|$)/.test(u.pathname) || /^\/admin\/sign-in(\/|$)/.test(u.pathname)) return fallback;
+    return u.pathname + u.search;
+  } catch {
+    return fallback;
+  }
+};
 
 function Frame({ title, children, testId }: { title: string; children: React.ReactNode; testId: string }) {
   return (

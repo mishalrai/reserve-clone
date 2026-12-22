@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker, DateTimePicker, RoutePicker, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
 import { Icon, type IconName } from '@/components/ui/icons';
+import { VehicleArt } from './vehicle-art';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { SupportPhone } from '@/components/layout/support-contact';
@@ -57,6 +58,19 @@ function toInstant(day: string, time: string): string | null {
   const m = /^(\d{2}):(\d{2})$/.exec(time);
   if (!start || !m) return null;
   return new Date(start.getTime() + (Number(m[1]) * 60 + Number(m[2])) * 60_000).toISOString();
+}
+
+/** Two snow-capped peaks under a sun: the picture on the Tours tab. Drawn inline. */
+function ToursArt() {
+  return (
+    <svg viewBox="0 0 48 36" className="h-9 w-12">
+      <circle cx="36" cy="9" r="5" fill="#FFD166" />
+      <path d="M2 33 17 8l8 13 5-7 16 19Z" fill="#264BC8" />
+      <path d="M17 8l5.200 8.500-3 1.800-2.400-2.300-2.600 2.300-2.300-2Z" fill="#fff" />
+      <path d="M30 14l4.600 5.500-2.600.9-2-1.600-2.100 1.200-.9-1.700Z" fill="#D6E4FD" />
+      <path d="M0 33h48" stroke="#1A202C" strokeOpacity="0.12" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 /**
@@ -198,10 +212,17 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
       aria-controls="search-panel"
       onClick={() => pickChip(id === 'trips' ? 'one-way' : 'package')}
       data-testid={`search-tab-${id}`}
-      className={cn('inline-flex items-center gap-2 rounded-tab px-6 py-[13px] text-sm font-bold transition-colors', tab === id ? 'bg-primary text-white' : 'bg-field text-secondary hover:bg-tint')}
+      className={cn(
+        // A picture and a word, with a bar under the chosen one.
+        'group relative inline-flex min-h-12 items-center gap-2.5 rounded-btn px-2 pb-3 pt-1 text-base font-bold transition-colors sm:px-3',
+        tab === id ? 'text-ink' : 'text-secondary hover:text-ink',
+      )}
     >
-      <Icon name={id === 'trips' ? 'car' : 'mountain'} size={18} />
+      <span aria-hidden="true" className={cn('flex h-9 w-12 items-center justify-center transition-transform group-hover:scale-110', tab !== id && 'opacity-70 grayscale-[35%]')}>
+        {id === 'trips' ? <VehicleArt className="w-12" /> : <ToursArt />}
+      </span>
       {label}
+      <span aria-hidden="true" className={cn('absolute inset-x-1 bottom-0 h-[3px] rounded-btn transition-colors', tab === id ? 'bg-ink' : 'bg-transparent group-hover:bg-line')} />
     </button>
   );
 
@@ -218,7 +239,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
 
   return (
     <form onSubmit={submit} noValidate className={cn('@container relative rounded-card bg-surface p-4 shadow-card sm:p-6', floatingButton && 'pb-12 sm:pb-12')} data-testid="search-card" aria-label="Search vehicles">
-      <div role="tablist" aria-label="What are you booking?" className="flex gap-2">
+      <div role="tablist" aria-label="What are you booking?" className="flex justify-center gap-4 sm:gap-8">
         {tabBtn('trips', 'Trips')}
         {tabBtn('tours', 'Tours')}
       </div>
@@ -231,6 +252,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
           onChange={pickChip}
           options={(tab === 'trips' ? TRIP_CHIPS : TOUR_CHIPS).map((c) => ({ value: c.id, label: c.label, icon: c.icon, testId: `search-service-${c.id}` }))}
           scroll
+          className="sm:justify-center"
         />
 
         {chip === 'multi-city' ? (

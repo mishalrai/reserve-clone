@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { FilterSelect, FormDialog, Grid, PagedTable, PageHeader, SearchBox, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { FormDialog, Grid, PagedTable, PageHeader, SearchBox, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { ActiveBadge, useAllCities } from '@/components/admin/parts';
 import { Require } from '@/components/admin/session';
 import type { AdminTourPackage } from '@/components/admin/types';
 import { integer, length, optional, pattern, required } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select, Textarea } from '@/components/ui/field';
+import { Checkbox, NumberField, Select, TextArea, TextField } from '@/components/ui/controls';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
@@ -39,19 +39,13 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   return (
     <FormDialog title="Add a tour package" submitLabel="Create package" onSubmit={submit} onClose={onClose} testId="package">
       <Grid>
-        <Select label="City" {...f.text('cityId')} placeholder="Choose a city" data-testid="package-city">
-          {(cities.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Input label="Title" {...f.text('title')} required maxLength={120} data-testid="package-title" />
-        <Input label="Days" {...f.text('days')} required inputMode="numeric" hint="1 to 60" data-testid="package-days" />
-        <Input label="Nights" {...f.text('nights')} required inputMode="numeric" hint="0 to 60" data-testid="package-nights" />
-        <Input label="Web address (optional)" {...f.text('slug')} hint="Made from the title when left empty" maxLength={60} data-testid="package-slug" />
+        <Select label="City" {...f.pick('cityId')} options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))} placeholder="Choose a city" data-testid="package-city" />
+        <TextField label="Title" {...f.text('title')} required maxLength={120} data-testid="package-title" />
+        <NumberField label="Days" {...f.text('days')} required hint="1 to 60" data-testid="package-days" />
+        <NumberField label="Nights" {...f.text('nights')} required hint="0 to 60" data-testid="package-nights" />
+        <TextField label="Web address (optional)" {...f.text('slug')} hint="Made from the title when left empty" maxLength={60} data-testid="package-slug" />
       </Grid>
-      <Textarea label="Summary" {...f.text('summary')} maxLength={500} data-testid="package-summary" />
+      <TextArea label="Summary" {...f.text('summary')} maxLength={500} data-testid="package-summary" />
       <Checkbox label="Show among popular packages" {...f.check('isPopular')} data-testid="package-popular" />
     </FormDialog>
   );
@@ -74,8 +68,8 @@ function Packages() {
       </PageHeader>
       <Toolbar>
         <SearchBox label="Search" placeholder="Title or web address" onSearch={setSearch} testId="packages-search" />
-        <FilterSelect label="City" value={cityId} onChange={setCityId} options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))} testId="packages-city" />
-        <FilterSelect label="Status" value={isActive} onChange={setIsActive} options={[{ value: 'true', label: 'Published' }, { value: 'false', label: 'Hidden' }]} testId="packages-active" />
+        <Select label="City" value={cityId} onChange={setCityId} options={withAll((cities.data ?? []).map((c) => ({ value: c.id, label: c.name })))} wrapClassName={FILTER} data-testid="packages-city" />
+        <Select label="Status" value={isActive} onChange={setIsActive} options={withAll([{ value: 'true', label: 'Published' }, { value: 'false', label: 'Hidden' }])} wrapClassName={FILTER} data-testid="packages-active" />
       </Toolbar>
       <PagedTable<AdminTourPackage>
         query={query}

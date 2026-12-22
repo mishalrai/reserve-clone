@@ -1,4 +1,5 @@
 import { ApiError, errorMessage } from '@/lib/api';
+import { parseRupees, rupeesText } from '@/lib/money';
 import { DAY, fromKtm, ktmDayKey, ktmParts } from '@/lib/time';
 
 /** Rs. 10 crore, the API's ceiling for any amount. */
@@ -27,19 +28,8 @@ export const requestIdOf = (e: unknown): string | null => (e instanceof ApiError
 // ───────────── money ─────────────
 
 /** Rupees as typed by staff ("1500" or "1500.50") to whole paisa; null when it is not an amount. */
-export function toPaisa(text: string): number | null {
-  const t = text.trim().replace(/,/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const [r, p = ''] = t.split('.');
-  return Number(r) * 100 + Number(p.padEnd(2, '0'));
-}
-
-/** Paisa to the text an amount field holds. */
-export function rupeesText(paisa: number | null | undefined): string {
-  if (paisa == null) return '';
-  const rest = Math.abs(paisa) % 100;
-  return `${Math.trunc(paisa / 100)}${rest ? `.${rest.toString().padStart(2, '0')}` : ''}`;
-}
+export const toPaisa = parseRupees;
+export { rupeesText };
 
 // ───────────── time (Kathmandu wall clock) ─────────────
 

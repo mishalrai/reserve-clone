@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Actions, DataTable, Dialog, FilterSelect, FormDialog, PagedTable, Panel, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Actions, DataTable, Dialog, FormDialog, PagedTable, Panel, RowAction, Toolbar, useFields, usePaged, FILTER } from '@/components/admin/kit';
 import type { QueuedVehicleDocument, VehicleDocument, VehicleDocumentType } from '@/components/admin/types';
 import { adminError, dateOnly, length, optional, saveBlob, titleCase, today } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input, Select, Textarea } from '@/components/ui/field';
+import { DatePicker, FileUpload, Select, TextArea } from '@/components/ui/controls';
 import { Alert, Badge, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api, fetchFile } from '@/lib/api';
@@ -96,7 +96,7 @@ function ReviewDialog({ doc, approve, onDone, onClose }: { doc: VehicleDocument;
       <p className="text-sm">
         Uploaded {formatDateTime(doc.createdAt)}.{doc.expiresOn ? ` Expires on ${dateOnly(doc.expiresOn)}.` : ' No expiry date was recorded.'} Open the file before deciding. A document you uploaded yourself has to be approved by someone else.
       </p>
-      <Textarea label={approve ? 'Note (optional)' : 'Why it is not accepted'} {...f.text('note')} required={!approve} maxLength={300} data-testid="vehicle-doc-review-note" />
+      <TextArea label={approve ? 'Note (optional)' : 'Why it is not accepted'} {...f.text('note')} required={!approve} maxLength={300} data-testid="vehicle-doc-review-note" />
     </FormDialog>
   );
 }
@@ -144,14 +144,13 @@ function useDocumentActions(canReview: boolean, onReviewed: (next: VehicleDocume
 
 function UploadForm({ vehicleId, onDone }: { vehicleId: string; onDone: () => void }) {
   const toast = useToast();
-  const file = useRef<HTMLInputElement>(null);
+  const [chosen, setChosen] = useState<File | null>(null);
   const f = useFields({ type: 'BLUEBOOK', expiresOn: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const chosen = file.current?.files?.[0];
     if (!f.validate({ expiresOn: (v) => (v && v <= today() ? 'This document has expired' : null) })) return;
     if (!chosen) return setError('Choose the file to upload');
     if (!FILE_TYPES.includes(chosen.type)) return setError('Only JPEG, PNG, WebP or PDF files are accepted');
@@ -164,7 +163,7 @@ function UploadForm({ vehicleId, onDone }: { vehicleId: string; onDone: () => vo
       form.append('file', chosen);
       await api(`/admin/vehicles/${vehicleId}/documents`, { method: 'POST', form });
       f.setAll({ type: f.v.type, expiresOn: '' });
-      if (file.current) file.current.value = '';
+      setChosen(null);
       toast('Document uploaded. It is now waiting for review.', 'success');
       onDone();
     } catch (err) {
@@ -174,21 +173,18 @@ function UploadForm({ vehicleId, onDone }: { vehicleId: string; onDone: () => vo
   };
   return (
     <form onSubmit={submit} noValidate className="mb-4 grid gap-3 rounded-card bg-page p-4 md:grid-cols-[12rem_12rem_minmax(0,1fr)_auto] md:items-end" data-testid="vehicle-doc-form">
-      <Select label="Document" {...f.text('type')} data-testid="vehicle-doc-type">
-        {TYPES.map((t) => (
-          <option key={t} value={t}>
-            {VEHICLE_DOCUMENT_LABEL[t]}
-          </option>
-        ))}
-      </Select>
-      <Input label="Expires on (optional)" type="date" min={today(1)} {...f.text('expiresOn')} data-testid="vehicle-doc-expiry" />
-      <div className="min-w-0">
-        <label htmlFor={`vehicle-doc-file-${vehicleId}`} className="mb-1.5 block text-sm font-semibold text-ink">
-          File
-        </label>
-        <input id={`vehicle-doc-file-${vehicleId}`} ref={file} type="file" accept={FILE_TYPES.join(',')} className="block w-full text-sm" data-testid="vehicle-doc-file" disabled={busy} />
-        <p className="mt-1 text-xs text-secondary">JPEG, PNG, WebP or PDF, up to 5 MB. Kept private: only staff can open it.</p>
-      </div>
+      <Select label="Document" {...f.pick('type')} options={TYPES.map((t) => ({ value: t, label: VEHICLE_DOCUMENT_LABEL[t] }))} data-testid="vehicle-doc-type" />
+      <DatePicker label="Expires on (optional)" min={today(1)} {...f.pick('expiresOn')} data-testid="vehicle-doc-expiry" />
+      <FileUpload
+        label="File"
+        id={`vehicle-doc-file-${vehicleId}`}
+        file={chosen}
+        onChange={setChosen}
+        accept={FILE_TYPES}
+        formats="JPEG, PNG, WebP or PDF, up to 5 MB. Kept private: only staff can open it."
+        disabled={busy}
+        testId="vehicle-doc-file"
+      />
       <Button type="submit" variant="outline" loading={busy} data-testid="vehicle-doc-upload">
         Upload document
       </Button>
@@ -242,7 +238,7 @@ export function VehicleDocumentQueue() {
       </h2>
       <p className="mb-3 text-sm text-secondary">Bluebooks, insurance and permits uploaded for vehicles. Open the file before deciding; a document you uploaded yourself has to be approved by someone else.</p>
       <Toolbar>
-        <FilterSelect label="Status" value={status} onChange={setStatus} all={null} options={['PENDING', 'APPROVED', 'REJECTED'].map((s) => ({ value: s, label: titleCase(s) }))} testId="vehicle-doc-queue-status" />
+        <Select label="Status" value={status} onChange={setStatus} options={['PENDING', 'APPROVED', 'REJECTED'].map((s) => ({ value: s, label: titleCase(s) }))} size="sm" wrapClassName={FILTER} data-testid="vehicle-doc-queue-status" />
       </Toolbar>
       <PagedTable<QueuedVehicleDocument>
         query={query}

@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { FilterSelect, PagedTable, PageHeader, SearchBox, Toolbar, usePaged } from '@/components/admin/kit';
+import { PagedTable, PageHeader, SearchBox, Toolbar, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { useSuppliers, useVehicleTypes } from '@/components/admin/parts';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminVehicle, VehicleStatus } from '@/components/admin/types';
 import { titleCase, vehicleTone } from '@/components/admin/util';
+import { Select } from '@/components/ui/controls';
 import { LinkButton } from '@/components/ui/button';
 import { Badge } from '@/components/ui/misc';
 import { formatMoney } from '@/lib/money';
@@ -29,9 +30,9 @@ function Vehicles() {
     <>
       <Toolbar>
         <SearchBox label="Search" placeholder="Name or plate number" onSearch={setSearch} testId="vehicles-search" />
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: titleCase(s) }))} testId="vehicles-status" />
-        <FilterSelect label="Supplier" value={supplierId} onChange={setSupplierId} options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))} testId="vehicles-supplier" />
-        <FilterSelect label="Category" value={vehicleTypeId} onChange={setVehicleTypeId} options={(types.data ?? []).map((t) => ({ value: t.id, label: t.name }))} testId="vehicles-type" />
+        <Select label="Status" value={status} onChange={setStatus} options={withAll(STATUSES.map((s) => ({ value: s, label: titleCase(s) })))} wrapClassName={FILTER} data-testid="vehicles-status" />
+        <Select label="Supplier" value={supplierId} onChange={setSupplierId} options={withAll((suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name })))} wrapClassName={FILTER} data-testid="vehicles-supplier" />
+        <Select label="Category" value={vehicleTypeId} onChange={setVehicleTypeId} options={withAll((types.data ?? []).map((t) => ({ value: t.id, label: t.name })))} wrapClassName={FILTER} data-testid="vehicles-type" />
       </Toolbar>
       <PagedTable<AdminVehicle>
         query={query}

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select } from '@/components/ui/field';
+import { Checkbox, MoneyField, NumberField, Select, TextField } from '@/components/ui/controls';
 import { Alert } from '@/components/ui/misc';
 import { api } from '@/lib/api';
 import { ENGINE_LABEL } from '@/lib/search';
@@ -137,46 +137,33 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: AdminVehicle; onSa
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="vehicle-form" aria-busy={loading}>
       <Grid>
-        <Input label="Name" {...f.text('name')} required maxLength={80} placeholder="e.g. Toyota Hiace" data-testid="vehicle-name" />
-        <Input label="Plate number" {...f.text('plateNumber')} required maxLength={20} data-testid="vehicle-plate" />
-        <Select label="Supplier" {...f.text('supplierId')} placeholder={loading ? 'Loading…' : 'Choose a supplier'} data-testid="vehicle-supplier">
-          {supplierOptions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-              {s.isActive ? '' : ' (inactive)'}
-            </option>
-          ))}
-        </Select>
-        <Select label="Category" {...f.text('vehicleTypeId')} placeholder={loading ? 'Loading…' : 'Choose a category'} data-testid="vehicle-type">
-          {vehicle && !typeOptions.some((t) => t.id === vehicle.vehicleTypeId) && <option value={vehicle.vehicleTypeId}>{vehicle.vehicleType.name} (inactive)</option>}
-          {typeOptions.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name} ({t.seatMin}–{t.seatMax} seats)
-            </option>
-          ))}
-        </Select>
-        <Select label="Engine" {...f.text('engine')} data-testid="vehicle-engine">
-          {Object.entries(ENGINE_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Select label="Gearbox" {...f.text('gear')} data-testid="vehicle-gear">
-          <option value="MANUAL">Manual</option>
-          <option value="AUTOMATIC">Automatic</option>
-        </Select>
-        <Input label="Seats" {...f.text('seats')} required inputMode="numeric" hint="1 to 60" data-testid="vehicle-seats" />
-        <Input label="Year" {...f.text('year')} required inputMode="numeric" hint="1990 to 2100" data-testid="vehicle-year" />
-        <Input label="Colour" {...f.text('color')} maxLength={30} data-testid="vehicle-color" />
-        <Select label="Base city" {...f.text('baseCityId')} placeholder={loading ? 'Loading…' : 'Choose a city'} data-testid="vehicle-city">
-          {vehicle && !cityOptions.some((c) => c.id === vehicle.baseCityId) && <option value={vehicle.baseCityId}>Current city (inactive)</option>}
-          {cityOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+        <TextField label="Name" {...f.text('name')} required maxLength={80} placeholder="e.g. Toyota Hiace" data-testid="vehicle-name" />
+        <TextField label="Plate number" {...f.text('plateNumber')} required maxLength={20} data-testid="vehicle-plate" />
+        <Select label="Supplier" {...f.pick('supplierId')} options={supplierOptions.map((s) => ({ value: s.id, label: `${s.name}${s.isActive ? '' : ' (inactive)'}` }))} loading={loading} placeholder={loading ? 'Loading…' : 'Choose a supplier'} data-testid="vehicle-supplier" />
+        <Select
+          label="Category"
+          {...f.pick('vehicleTypeId')}
+          options={[
+            ...(vehicle && !typeOptions.some((t) => t.id === vehicle.vehicleTypeId) ? [{ value: vehicle.vehicleTypeId, label: `${vehicle.vehicleType.name} (inactive)` }] : []),
+            ...typeOptions.map((t) => ({ value: t.id, label: `${t.name} (${t.seatMin}–${t.seatMax} seats)` })),
+          ]}
+          loading={loading}
+          placeholder={loading ? 'Loading…' : 'Choose a category'}
+          data-testid="vehicle-type"
+        />
+        <Select label="Engine" {...f.pick('engine')} options={Object.entries(ENGINE_LABEL).map(([value, label]) => ({ value, label }))} data-testid="vehicle-engine" />
+        <Select label="Gearbox" {...f.pick('gear')} options={[{ value: 'MANUAL', label: 'Manual' }, { value: 'AUTOMATIC', label: 'Automatic' }]} data-testid="vehicle-gear" />
+        <NumberField label="Seats" {...f.text('seats')} required hint="1 to 60" data-testid="vehicle-seats" />
+        <NumberField label="Year" {...f.text('year')} required hint="1990 to 2100" data-testid="vehicle-year" />
+        <TextField label="Colour" {...f.text('color')} maxLength={30} data-testid="vehicle-color" />
+        <Select
+          label="Base city"
+          {...f.pick('baseCityId')}
+          options={[...(vehicle && !cityOptions.some((c) => c.id === vehicle.baseCityId) ? [{ value: vehicle.baseCityId, label: 'Current city (inactive)' }] : []), ...cityOptions.map((c) => ({ value: c.id, label: c.name }))]}
+          loading={loading}
+          placeholder={loading ? 'Loading…' : 'Choose a city'}
+          data-testid="vehicle-city"
+        />
       </Grid>
 
       <fieldset className="rounded-card border border-line/60 p-4">
@@ -190,27 +177,28 @@ export function VehicleForm({ vehicle, onSaved }: { vehicle?: AdminVehicle; onSa
             </p>
           )}
           <Grid>
-            <Input
-              label="Self-drive daily rate (Rs.)"
+            <MoneyField
+              label="Self-drive daily rate"
               {...f.text('selfDriveRate')}
-              inputMode="decimal"
               disabled={!pricing}
               hint={pricing ? 'Needed when the vehicle is offered for self-drive.' : 'Only roles with pricing rights can change rates.'}
               data-testid="vehicle-self-drive-rate"
             />
-            <Input label="Discount (%)" {...f.text('discountPercent')} inputMode="decimal" disabled={!pricing} hint={pricing ? '0 to 90. Applied to every fare for this vehicle.' : 'Only roles with pricing rights can change discounts.'} data-testid="vehicle-discount" />
+            <NumberField label="Discount (%)" {...f.text('discountPercent')} decimal disabled={!pricing} hint={pricing ? '0 to 90. Applied to every fare for this vehicle.' : 'Only roles with pricing rights can change discounts.'} data-testid="vehicle-discount" />
           </Grid>
         </div>
       </fieldset>
 
-      <Input label="Features" {...f.text('features')} hint="Separated by commas, e.g. Air conditioning, Bluetooth. At most 20." data-testid="vehicle-features" />
+      <TextField label="Features" {...f.text('features')} hint="Separated by commas, e.g. Air conditioning, Bluetooth. At most 20." data-testid="vehicle-features" />
 
       {vehicle ? (
-        <Select label="Listing" {...f.text('status')} hint="Active vehicles can be booked. Inactive takes the vehicle off sale." data-testid="vehicle-status">
-          {vehicle.status !== 'ACTIVE' && vehicle.status !== 'INACTIVE' && <option value={vehicle.status}>{vehicle.status} (current)</option>}
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
-        </Select>
+        <Select
+            label="Listing"
+            {...f.pick('status')}
+            options={[...(vehicle.status !== 'ACTIVE' && vehicle.status !== 'INACTIVE' ? [{ value: vehicle.status, label: `${vehicle.status} (current)` }] : []), { value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Inactive' }]}
+            hint="Active vehicles can be booked. Inactive takes the vehicle off sale."
+            data-testid="vehicle-status"
+          />
       ) : (
         <Alert tone="info">New vehicles start inactive. Add photos, then activate the vehicle to list it for booking.</Alert>
       )}

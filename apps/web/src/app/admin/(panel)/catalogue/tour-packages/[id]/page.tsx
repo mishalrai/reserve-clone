@@ -8,7 +8,7 @@ import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminTourPackage, ItineraryItem } from '@/components/admin/types';
 import { adminError, integer, length, pattern, required } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select, Textarea } from '@/components/ui/field';
+import { Checkbox, NumberField, Select, TextArea, TextField } from '@/components/ui/controls';
 import { Alert, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -86,19 +86,13 @@ function Editor({ pkg, onSaved }: { pkg: AdminTourPackage; onSaved: (p: AdminTou
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="package-form">
       <Grid>
-        <Input label="Title" {...f.text('title')} required maxLength={120} data-testid="package-title" />
-        <Select label="City" {...f.text('cityId')} data-testid="package-city">
-          {(cities.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Input label="Days" {...f.text('days')} required inputMode="numeric" hint="1 to 60" data-testid="package-days" />
-        <Input label="Nights" {...f.text('nights')} required inputMode="numeric" hint="0 to 60" data-testid="package-nights" />
-        <Input label="Web address" {...f.text('slug')} required maxLength={60} data-testid="package-slug" />
+        <TextField label="Title" {...f.text('title')} required maxLength={120} data-testid="package-title" />
+        <Select label="City" {...f.pick('cityId')} options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))} data-testid="package-city" />
+        <NumberField label="Days" {...f.text('days')} required hint="1 to 60" data-testid="package-days" />
+        <NumberField label="Nights" {...f.text('nights')} required hint="0 to 60" data-testid="package-nights" />
+        <TextField label="Web address" {...f.text('slug')} required maxLength={60} data-testid="package-slug" />
       </Grid>
-      <Textarea label="Summary" {...f.text('summary')} maxLength={500} data-testid="package-summary" />
+      <TextArea label="Summary" {...f.text('summary')} maxLength={500} data-testid="package-summary" />
       <Checkbox label="Show among popular packages" {...f.check('isPopular')} data-testid="package-popular" />
 
       <fieldset className="rounded-card border border-line/60 p-4">
@@ -107,10 +101,10 @@ function Editor({ pkg, onSaved }: { pkg: AdminTourPackage; onSaved: (p: AdminTou
         <ol className="flex flex-col gap-4">
           {lines.map((l, i) => (
             <li key={l.key} className="grid grid-cols-1 gap-3 border-b border-line/40 pb-4 last:border-0 sm:grid-cols-[6rem_minmax(0,1fr)]" data-testid="itinerary-row">
-              <Input label="Day" value={l.day} onChange={(e) => change(l.key, { day: e.target.value })} inputMode="numeric" data-testid="itinerary-day" />
+              <NumberField label="Day" value={l.day} onChange={(e) => change(l.key, { day: e.target.value })} data-testid="itinerary-day" />
               <div className="flex min-w-0 flex-col gap-3">
-                <Input label={`Title for entry ${i + 1}`} value={l.title} onChange={(e) => change(l.key, { title: e.target.value })} maxLength={120} data-testid="itinerary-title" />
-                <Textarea label={`Detail for entry ${i + 1}`} value={l.detail} onChange={(e) => change(l.key, { detail: e.target.value })} maxLength={2000} data-testid="itinerary-detail" />
+                <TextField label={`Title for entry ${i + 1}`} value={l.title} onChange={(e) => change(l.key, { title: e.target.value })} maxLength={120} data-testid="itinerary-title" />
+                <TextArea label={`Detail for entry ${i + 1}`} value={l.detail} onChange={(e) => change(l.key, { detail: e.target.value })} maxLength={2000} data-testid="itinerary-detail" />
                 <div>
                   <Button size="sm" variant="ghost" className="text-danger" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} data-testid="itinerary-remove">
                     Remove entry {i + 1}

@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { FilterSelect, FormDialog, PagedTable, PageHeader, SearchBox, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { FormDialog, PagedTable, PageHeader, SearchBox, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { Require, ROLE_LABEL, STAFF_ROLES, useAdmin } from '@/components/admin/session';
 import type { AdminUser } from '@/components/admin/types';
 import { email, length, titleCase } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { Select, TextField } from '@/components/ui/controls';
 import { Badge } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -22,15 +22,9 @@ function StaffDialog({ onSaved, onClose }: { onSaved: (u: AdminUser) => void; on
   return (
     <FormDialog title="Add a staff member" submitLabel="Create account" onSubmit={submit} onClose={onClose} testId="staff">
       <p className="text-sm text-secondary">They are emailed a single-use invitation to choose their own password (it expires after a few days and can be re-sent from their page), and set up a second factor the first time they sign in.</p>
-      <Input label="Work email" type="email" {...f.text('email')} required maxLength={254} data-testid="staff-email" />
-      <Input label="Full name" {...f.text('fullName')} required maxLength={80} data-testid="staff-name" />
-      <Select label="Role" {...f.text('role')} data-testid="staff-role">
-        {STAFF_ROLES.map((r) => (
-          <option key={r} value={r}>
-            {ROLE_LABEL[r]}
-          </option>
-        ))}
-      </Select>
+      <TextField label="Work email" type="email" {...f.text('email')} required maxLength={254} data-testid="staff-email" />
+      <TextField label="Full name" {...f.text('fullName')} required maxLength={80} data-testid="staff-name" />
+      <Select label="Role" {...f.pick('role')} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] ?? r }))} data-testid="staff-role" />
     </FormDialog>
   );
 }
@@ -55,9 +49,9 @@ function Users() {
       </PageHeader>
       <Toolbar>
         <SearchBox label="Search" placeholder="Name, email or phone" onSearch={setSearch} maxLength={100} testId="users-search" />
-        <FilterSelect label="Kind" value={kind} onChange={setKind} options={[{ value: 'customer', label: 'Customers' }, { value: 'staff', label: 'Staff' }]} testId="users-kind" />
-        <FilterSelect label="Role" value={role} onChange={setRole} options={Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))} testId="users-role" />
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={['ACTIVE', 'SUSPENDED', 'DELETED'].map((s) => ({ value: s, label: titleCase(s) }))} testId="users-status" />
+        <Select label="Kind" value={kind} onChange={setKind} options={withAll([{ value: 'customer', label: 'Customers' }, { value: 'staff', label: 'Staff' }])} wrapClassName={FILTER} data-testid="users-kind" />
+        <Select label="Role" value={role} onChange={setRole} options={withAll(Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label })))} wrapClassName={FILTER} data-testid="users-role" />
+        <Select label="Status" value={status} onChange={setStatus} options={withAll(['ACTIVE', 'SUSPENDED', 'DELETED'].map((s) => ({ value: s, label: titleCase(s) })))} wrapClassName={FILTER} data-testid="users-status" />
       </Toolbar>
       <PagedTable<AdminUser>
         query={query}

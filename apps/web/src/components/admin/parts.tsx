@@ -1,8 +1,8 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { fieldBox } from '@/components/ui/field';
+import { FileUpload, MoneyField } from '@/components/ui/controls';
 import { Alert } from '@/components/ui/misc';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -42,8 +42,6 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Picks one image and sends it as multipart `file`. The same limits as the API are checked first. */
 export function ImageUpload({ label, path, onDone, testId, disabled }: { label: string; path: string; onDone: () => void; testId: string; disabled?: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
-  const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async (file: File | undefined) => {
@@ -61,24 +59,25 @@ export function ImageUpload({ label, path, onDone, testId, disabled }: { label: 
       setError(adminError(e));
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = '';
     }
   };
   return (
-    <div>
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <input id={id} ref={input} type="file" accept={IMAGE_TYPES.join(',')} className="sr-only" tabIndex={-1} onChange={(e) => void send(e.target.files?.[0])} data-testid={`${testId}-input`} disabled={disabled || busy} />
-      <Button variant="outline" size="sm" loading={busy} disabled={disabled} onClick={() => input.current?.click()} data-testid={testId}>
-        {label}
-      </Button>
-      {error && (
-        <Alert className="mt-2" testId={`${testId}-error`}>
-          {error}
-        </Alert>
-      )}
-    </div>
+    <FileUpload
+      label={label}
+      hideLabel
+      variant="button"
+      size="sm"
+      action={label}
+      file={null}
+      accept={IMAGE_TYPES}
+      loading={busy}
+      disabled={disabled}
+      error={error}
+      onChange={(file) => void send(file ?? undefined)}
+      testId={`${testId}-input`}
+      zoneTestId={testId}
+      errorTestId={`${testId}-error`}
+    />
   );
 }
 
@@ -141,23 +140,20 @@ function AmountLine({ row, fields, canEdit, onSave, onRemove, testId }: { row: A
           {!row.values && <span className="block text-xs font-normal text-secondary">Not set</span>}
         </p>
         {fields.map((f) => (
-          <div key={f.key} className="w-28 min-w-0 flex-1 sm:flex-none">
-            <label htmlFor={`${baseId}-${f.key}`} className="mb-1 block text-xs font-semibold text-secondary">
-              {f.label} (Rs.)
-            </label>
-            <input
-              id={`${baseId}-${f.key}`}
-              value={text[f.key] ?? ''}
-              inputMode="decimal"
-              disabled={!canEdit}
-              onChange={(e) => {
-                setSaved(false);
-                setText((t) => ({ ...t, [f.key]: e.target.value }));
-              }}
-              className={cn(fieldBox, 'py-2')}
-              data-testid={`${testId}-${f.key}`}
-            />
-          </div>
+          <MoneyField
+            key={f.key}
+            size="sm"
+            wrapClassName="w-32 min-w-0 flex-1 sm:flex-none"
+            label={f.label}
+            id={`${baseId}-${f.key}`}
+            value={text[f.key] ?? ''}
+            disabled={!canEdit}
+            onChange={(e) => {
+              setSaved(false);
+              setText((t) => ({ ...t, [f.key]: e.target.value }));
+            }}
+            data-testid={`${testId}-${f.key}`}
+          />
         ))}
         {canEdit && (
           <div className="flex gap-2">

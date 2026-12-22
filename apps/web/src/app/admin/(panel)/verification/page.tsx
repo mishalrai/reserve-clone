@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Actions, Dialog, FilterSelect, FormDialog, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, Dialog, FormDialog, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged, FILTER } from '@/components/admin/kit';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminDocument } from '@/components/admin/types';
 import { VehicleDocumentQueue } from '@/components/admin/vehicle-docs';
 import { adminError, dateOnly, length, optional, saveBlob, titleCase, today } from '@/components/admin/util';
-import { Input, Textarea } from '@/components/ui/field';
+import { DatePicker, Select, TextArea } from '@/components/ui/controls';
 import { Alert, Badge, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api, fetchFile } from '@/lib/api';
@@ -84,16 +84,9 @@ function ReviewDialog({ doc, approve, onDone, onClose }: { doc: AdminDocument; a
         Uploaded by {doc.user.fullName} ({doc.user.email}){doc.number ? `, number ${doc.number}` : ''}.{doc.expiresOn ? ` The customer entered ${dateOnly(doc.expiresOn)} as the expiry date.` : ''}
       </p>
       {approve && (
-        <Input
-          label={licence ? 'Expiry date printed on the licence' : 'Expiry date (optional)'}
-          type="date"
-          {...f.text('expiresOn')}
-          required={licence}
-          hint={licence ? 'Read it from the document itself, not from what the customer typed.' : undefined}
-          data-testid="document-expiry"
-        />
+        <DatePicker label={licence ? 'Expiry date printed on the licence' : 'Expiry date (optional)'} {...f.pick('expiresOn')} required={licence} hint={licence ? 'Read it from the document itself, not from what the customer typed.' : undefined} data-testid="document-expiry" />
       )}
-      <Textarea label={approve ? 'Note (optional)' : 'Why it is not accepted (sent to the customer)'} {...f.text('note')} maxLength={300} data-testid="document-note" />
+      <TextArea label={approve ? 'Note (optional)' : 'Why it is not accepted (sent to the customer)'} {...f.text('note')} maxLength={300} data-testid="document-note" />
     </FormDialog>
   );
 }
@@ -107,7 +100,7 @@ function Documents() {
   return (
     <>
       <Toolbar>
-        <FilterSelect label="Status" value={status} onChange={setStatus} all={null} options={['PENDING', 'APPROVED', 'REJECTED'].map((s) => ({ value: s, label: titleCase(s) }))} testId="documents-status" />
+        <Select label="Status" value={status} onChange={setStatus} options={['PENDING', 'APPROVED', 'REJECTED'].map((s) => ({ value: s, label: titleCase(s) }))} wrapClassName={FILTER} data-testid="documents-status" />
       </Toolbar>
       <PagedTable<AdminDocument>
         query={query}

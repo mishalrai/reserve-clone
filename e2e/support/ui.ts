@@ -79,6 +79,39 @@ export async function pickDateTime(scope: Page | Locator, testId: string, when: 
   await expect(trigger).toHaveAttribute('data-value', when.toISOString());
 }
 
+/** How to name an option of a custom select: its value, its exact label, a label pattern, or its position. */
+export type OptionChoice = string | { label: string } | { text: string | RegExp } | { index: number };
+
+/** Opens a custom select (a `role="combobox"` trigger) and returns its `role="option"` elements. */
+export async function openSelect(trigger: Locator): Promise<Locator> {
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const listId = await trigger.getAttribute('aria-controls');
+  return trigger.page().locator(`[id="${listId}"]`).getByRole('option');
+}
+
+/** One option of an open or closed custom select (opens it when needed). */
+export async function selectOptionOf(trigger: Locator, choice: OptionChoice): Promise<Locator> {
+  const options = await openSelect(trigger);
+  if (typeof choice === 'string') return options.and(trigger.page().locator(`[data-value="${choice}"]`));
+  if ('index' in choice) return options.nth(choice.index);
+  if ('label' in choice) return options.filter({ has: trigger.page().getByText(choice.label, { exact: true }) });
+  return options.filter({ hasText: choice.text }).first();
+}
+
+/** Picks an option of a custom select, as `selectOption` did for a native one, and waits for it to be the value. */
+export async function chooseOption(trigger: Locator, choice: OptionChoice): Promise<void> {
+  const option = await selectOptionOf(trigger, choice);
+  await expect(option).toHaveCount(1);
+  const value = await option.getAttribute('data-value');
+  await option.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toHaveAttribute('data-value', value ?? '');
+}
+
+/** The visible text of the chosen option (what `option:checked` held on a native select). */
+export const chosenLabel = (trigger: Locator): Locator => trigger.locator('[id$="-value"]');
+
 export const CONTACT = { name: 'Asha Tester', phone: '+9779800000000', pickupPoint: 'Juniper Court Hotel lobby, Thamel', dropoffPoint: 'Blue Heron Lodge, Lakeside' };
 
 /** Fills the required checkout fields. Name and email arrive pre-filled from the account. */

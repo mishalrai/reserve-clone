@@ -5,7 +5,7 @@ import { bookingsOf, query } from '../../support/db';
 import { expect, test } from '../../support/fixtures';
 import { createStaff, openAdminAs, staffApi, staffToken } from '../../support/staff';
 import { DAY, ktmTime } from '../../support/time';
-import { fillCheckoutContact, openAs, rupees } from '../../support/ui';
+import { chooseOption, fillCheckoutContact, openAs, rupees } from '../../support/ui';
 
 const card = (page: Page, vehicle: string) => page.getByTestId('vehicle-card').filter({ has: page.getByRole('heading', { name: vehicle, exact: true }) });
 
@@ -50,7 +50,7 @@ test('a licence is reviewed and approved with its expiry date, after which the c
 
   await test.step('the licence appears in the verification queue and its file can be opened', async () => {
     await openAdminAs(page, reviewer, '/admin/verification');
-    await expect(page.getByTestId('documents-status')).toHaveValue('PENDING');
+    await expect(page.getByTestId('documents-status')).toHaveAttribute('data-value', 'PENDING');
     const row = rowWith(page, 'documents-table', customer.email);
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Bikram Licence');
@@ -100,7 +100,7 @@ test('a licence is reviewed and approved with its expiry date, after which the c
     await expect(toast(page)).toHaveText(/Document approved\./);
     // It leaves the queue and is filed under approved, with the date the reviewer entered.
     await expect(rowWith(page, 'documents-table', customer.email)).toHaveCount(0);
-    await page.getByTestId('documents-status').selectOption('APPROVED');
+    await chooseOption(page.getByTestId('documents-status'), 'APPROVED');
     const row = rowWith(page, 'documents-table', customer.email);
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Approved');

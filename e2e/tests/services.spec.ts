@@ -3,7 +3,7 @@ import { oneWay, searchUrl } from '../support/api';
 import { bookingsOf } from '../support/db';
 import { expect, test } from '../support/fixtures';
 import { DAY, dateLabel, pickupFor, timeLabel } from '../support/time';
-import { chooseLocation, expectCountdownRunning, fillCheckoutContact, openAs, pickDateTime, rupees, submitSignIn } from '../support/ui';
+import { chooseLocation, chooseOption, chosenLabel, expectCountdownRunning, fillCheckoutContact, openAs, openSelect, pickDateTime, rupees, selectOptionOf, submitSignIn } from '../support/ui';
 
 const SLOT = { cash: 1, roundTrip: 2, selfDrive: 3, tour: 4, hourly: 5 };
 
@@ -138,10 +138,10 @@ test('tour package: city and package are chosen under Tours and booked at the pa
   const form = page.getByTestId('search-card');
   await form.getByTestId('search-tab-tours').click();
   await expect(form.getByTestId('search-service-package')).toHaveAttribute('aria-checked', 'true');
-  await form.getByTestId('search-city').selectOption({ label: 'Kathmandu' });
-  const pkg = form.getByTestId('search-package').locator('option', { hasText: 'Kathmandu Valley Heritage Day' });
+  await chooseOption(form.getByTestId('search-city'), { label: 'Kathmandu' });
+  const pkg = await selectOptionOf(form.getByTestId('search-package'), { text: 'Kathmandu Valley Heritage Day' });
   await expect(pkg).toHaveText('Kathmandu Valley Heritage Day (day trip)');
-  await form.getByTestId('search-package').selectOption(await pkg.getAttribute('value'));
+  await chooseOption(form.getByTestId('search-package'), { text: 'Kathmandu Valley Heritage Day' });
   await pickDateTime(form, 'search-pickup-at', when, { alreadyOpen: true });
   await form.getByTestId('search-submit').click();
 
@@ -174,9 +174,9 @@ test('by the hour: a class card on the home page fills the search, and the plan 
   // The search card switches to hourly hire in that city and for that class.
   const form = page.getByTestId('search-card');
   await expect(form.getByTestId('search-service-hourly')).toHaveAttribute('aria-checked', 'true');
-  await expect(form.getByTestId('search-city').locator('option:checked')).toHaveText('Kathmandu');
-  await expect(form.getByTestId('search-vehicle-type').locator('option:checked')).toContainText('Car/SUV');
-  await form.getByTestId('search-plan').selectOption({ label: '4 Hours / 40 Km' });
+  await expect(chosenLabel(form.getByTestId('search-city'))).toHaveText('Kathmandu');
+  await expect(chosenLabel(form.getByTestId('search-vehicle-type'))).toContainText('Car/SUV');
+  await chooseOption(form.getByTestId('search-plan'), { label: '4 Hours / 40 Km' });
   await pickDateTime(form, 'search-pickup-at', when, { alreadyOpen: true });
   await form.getByTestId('search-submit').click();
 
@@ -208,10 +208,11 @@ test('hot deal: a deal is reserved for a time inside its window, booked at the d
   const dialog = page.getByTestId('deal-time-dialog');
   const times = dialog.getByTestId('deal-pickup-at');
   // Every half hour from 6:00 AM to 6:00 PM Kathmandu time.
-  await expect(times.locator('option')).toHaveCount(25);
-  await expect(times.locator('option').first()).toContainText('6:00 AM');
-  await times.selectOption({ index: 6 });
-  await expect(times.locator('option:checked')).toContainText('9:00 AM');
+  const slots = await openSelect(times);
+  await expect(slots).toHaveCount(25);
+  await expect(slots.first()).toContainText('6:00 AM');
+  await chooseOption(times, { index: 6 });
+  await expect(chosenLabel(times)).toContainText('9:00 AM');
   await dialog.getByTestId('deal-confirm').click();
   await page.waitForURL(/\/checkout\//);
 

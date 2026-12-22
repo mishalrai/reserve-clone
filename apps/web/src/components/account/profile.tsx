@@ -1,10 +1,10 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Input, Select, Switch, fieldBox, labelClass } from '@/components/ui/field';
+import { DatePicker, FileUpload, PhoneField, Select, Switch, TextField } from '@/components/ui/controls';
 import { Alert, Badge, Card, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api, errorCode, errorMessage, fetchFile } from '@/lib/api';
@@ -79,8 +79,8 @@ function PersonalInfo({ user }: { user: Me }) {
             {error}
           </Alert>
         )}
-        <Input label="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} data-testid="profile-name" />
-        <Input label="Email address" value={user.email} readOnly disabled hint={user.emailVerified ? 'Verified. Contact support to change it.' : 'Not verified yet.'} data-testid="profile-email" />
+        <TextField label="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={80} data-testid="profile-name" />
+        <TextField label="Email address" value={user.email} readOnly disabled hint={user.emailVerified ? 'Verified. Contact support to change it.' : 'Not verified yet.'} data-testid="profile-email" />
         <div className="md:col-span-2">
           <Button type="submit" loading={busy} disabled={name.trim() === user.fullName} data-testid="profile-save">
             Save changes
@@ -176,7 +176,7 @@ function PhoneSection({ user }: { user: Me }) {
       ) : step === 'number' ? (
         <form onSubmit={sendCode} noValidate className="mt-4 flex max-w-md flex-col gap-4">
           {error && <Alert>{error}</Alert>}
-          <Input label="Mobile number" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} hint="With country code. We will text a code to this number." icon="phone" data-testid="profile-phone" />
+          <PhoneField label="Mobile number" value={phone} onChange={setPhone} error={errors.phone} hint="We will text a code to this number." data-testid="profile-phone" />
           <div className="flex gap-3">
             <Button type="submit" loading={busy} data-testid="profile-phone-send">
               Text me a code
@@ -192,7 +192,7 @@ function PhoneSection({ user }: { user: Me }) {
             If <strong className="text-ink">{clean}</strong> can be used, we have texted it a 6-digit code. A phone number can sign in to your account, so we also need to confirm it is you.
           </p>
           {error && <Alert testId="profile-phone-error">{error}</Alert>}
-          <Input label="Code from the text message" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} error={errors.code} data-testid="profile-phone-code" />
+          <TextField label="Code from the text message" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} error={errors.code} data-testid="profile-phone-code" />
           <StepUpFields hasPassword={user.hasPassword} proof={proof} onChange={setProof} error={errors.proof} idPrefix="profile-phone-stepup" />
           <div className="flex flex-wrap gap-3">
             <Button type="submit" loading={busy} data-testid="profile-phone-verify">
@@ -213,8 +213,6 @@ function PhoneSection({ user }: { user: Me }) {
 
 function DocumentsSection() {
   const toast = useToast();
-  const fileId = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
   const docs = useQuery('documents', (signal) => api<UserDocument[]>('/users/me/documents', { signal }));
   const [type, setType] = useState<UserDocument['type']>('DRIVING_LICENSE');
   const [number, setNumber] = useState('');
@@ -249,7 +247,6 @@ function DocumentsSection() {
       setFile(null);
       setNumber('');
       setExpiresOn('');
-      if (fileInput.current) fileInput.current.value = '';
       docs.reload();
     } catch (err) {
       setError(errorMessage(err));
@@ -344,34 +341,18 @@ function DocumentsSection() {
             {error}
           </Alert>
         )}
-        <Select label="Document type" value={type} onChange={(e) => setType(e.target.value as UserDocument['type'])} data-testid="document-type">
-          {Object.entries(DOC_TYPES).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Input label="Document number (optional)" value={number} onChange={(e) => setNumber(e.target.value)} error={errors.number} maxLength={40} data-testid="document-number" />
-        <Input label="Expiry date (optional)" type="date" min={today} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} data-testid="document-expiry" />
-        <div>
-          <label htmlFor={fileId} className={labelClass}>
-            File
-          </label>
-          <input
-            ref={fileInput}
-            id={fileId}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            aria-invalid={errors.file ? true : undefined}
-            aria-describedby={`${fileId}-help`}
-            className={`${fieldBox} file:mr-3 file:rounded-btn file:border-0 file:bg-tint file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-primary-dark`}
-            data-testid="document-file"
-          />
-          <p id={`${fileId}-help`} role={errors.file ? 'alert' : undefined} className={`mt-1.5 text-xs ${errors.file ? 'font-medium text-danger' : 'text-secondary'}`}>
-            {errors.file ?? 'JPEG, PNG, WebP or PDF, up to 5 MB.'}
-          </p>
-        </div>
+        <Select label="Document type" value={type} onChange={(v) => setType(v as UserDocument['type'])} options={Object.entries(DOC_TYPES).map(([value, label]) => ({ value, label }))} data-testid="document-type" />
+        <TextField label="Document number (optional)" value={number} onChange={(e) => setNumber(e.target.value)} error={errors.number} maxLength={40} data-testid="document-number" />
+        <DatePicker label="Expiry date (optional)" min={today} value={expiresOn} onChange={setExpiresOn} data-testid="document-expiry" />
+        <FileUpload
+          label="File"
+          file={file}
+          onChange={setFile}
+          accept={['image/jpeg', 'image/png', 'image/webp', 'application/pdf']}
+          formats="JPEG, PNG, WebP or PDF, up to 5 MB."
+          error={errors.file}
+          testId="document-file"
+        />
         <div className="md:col-span-2">
           <Button type="submit" loading={busy} data-testid="document-upload">
             Upload document
@@ -438,7 +419,7 @@ function DeleteAccount({ user }: { user: Me }) {
           <Alert tone="warn">This is permanent. You will be signed out everywhere and will not be able to recover this account.</Alert>
           {error && <Alert testId="account-delete-error">{error}</Alert>}
           <StepUpFields hasPassword={user.hasPassword} proof={proof} onChange={setProof} error={errors.proof} idPrefix="account-delete-stepup" />
-          <Input label="Type DELETE to confirm" value={agree} onChange={(e) => setAgree(e.target.value)} error={errors.agree} autoComplete="off" autoCapitalize="characters" data-testid="account-delete-confirm-text" />
+          <TextField label="Type DELETE to confirm" value={agree} onChange={(e) => setAgree(e.target.value)} error={errors.agree} autoComplete="off" autoCapitalize="characters" data-testid="account-delete-confirm-text" />
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="outline" onClick={close} disabled={busy}>
               Keep my account

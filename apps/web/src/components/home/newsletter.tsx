@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { TextField } from '@/components/ui/controls';
 import { Button } from '@/components/ui/button';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { EMAIL_RE } from '@/lib/config';
@@ -50,22 +51,22 @@ export function Newsletter() {
           </h2>
           <p className="mt-1 text-sm text-white/85">Leave your email and we will send new hot deals and seasonal routes. No spam, unsubscribe any time.</p>
           <form onSubmit={submit} noValidate className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <label htmlFor="newsletter-email" className="sr-only">
-              Email address
-            </label>
-            <input
+            <TextField
+              label="Email address"
+              hideLabel
               id="newsletter-email"
               type="email"
               autoComplete="email"
               placeholder="Your email address"
+              icon="mail"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-describedby="newsletter-result"
               aria-invalid={result?.tone === 'error' ? true : undefined}
-              className="min-h-12 min-w-0 flex-1 rounded-btn border-2 border-transparent bg-white px-4 text-sm text-ink placeholder:text-secondary focus:border-[#FFD166] focus:outline-none"
+              wrapClassName="min-w-0 flex-1 [--ctl-focus:var(--color-sun)]"
               data-testid="newsletter-email"
             />
-            <Button type="submit" size="lg" loading={busy} className="!bg-white !text-primary hover:!bg-tint" data-testid="newsletter-submit">
+            <Button type="submit" loading={busy} className="!bg-white !text-primary hover:!bg-tint" data-testid="newsletter-submit">
               Subscribe
             </Button>
           </form>

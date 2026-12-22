@@ -16,7 +16,8 @@ const variants: Record<Variant, string> = {
   tint: 'bg-tint text-primary-dark hover:brightness-95',
 };
 const sizes: Record<Size, string> = {
-  sm: 'text-xs px-3 py-2 min-h-9',
+  // Compact, like `sm` controls: 36px, but a 44px touch target on phone-width screens.
+  sm: 'text-xs px-3 py-2 min-h-11 sm:min-h-9',
   md: 'text-sm px-4 py-[11px] min-h-11',
   lg: 'text-base px-6 py-[13px] min-h-12',
 };

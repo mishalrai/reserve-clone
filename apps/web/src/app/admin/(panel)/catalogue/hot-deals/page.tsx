@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ConfirmDialog, FilterSelect, FormDialog, Grid, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { ConfirmDialog, FormDialog, Grid, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminHotDeal, AdminLocation, AdminVehicle } from '@/components/admin/types';
 import { ktmLocalToIso, money, required, titleCase, toPaisa } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { DateTimePicker, MoneyField, Select } from '@/components/ui/controls';
 import { Badge } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -34,32 +34,17 @@ function DealDialog({ onSaved, onClose }: { onSaved: () => void; onClose: () => 
     await api('/admin/hot-deals', { method: 'POST', body: { vehicleId: f.v.vehicleId, fromLocationId: f.v.fromLocationId, toLocationId: f.v.toLocationId, availableFrom: from, availableUntil: until, pricePaisa: toPaisa(f.v.price) } });
     onSaved();
   };
-  const placeOptions = (places.data ?? []).map((l) => (
-    <option key={l.id} value={l.id}>
-      {l.name}
-      {l.city ? `, ${l.city.name}` : ''}
-    </option>
-  ));
+  const placeOptions = (places.data ?? []).map((l) => ({ value: l.id, label: `${l.name}${l.city ? `, ${l.city.name}` : ''}` }));
   return (
     <FormDialog title="Add a hot deal" submitLabel="Create deal" onSubmit={submit} onClose={onClose} testId="deal">
       <p className="text-sm text-secondary">A one-off, fixed-price trip for a vehicle that would otherwise travel empty.</p>
-      <Select label="Vehicle" {...f.text('vehicleId')} placeholder={vehicles.data ? 'Choose an active vehicle' : 'Loading…'} data-testid="deal-vehicle">
-        {(vehicles.data ?? []).map((v) => (
-          <option key={v.id} value={v.id}>
-            {v.name} ({v.plateNumber})
-          </option>
-        ))}
-      </Select>
+      <Select label="Vehicle" {...f.pick('vehicleId')} options={(vehicles.data ?? []).map((v) => ({ value: v.id, label: `${v.name} (${v.plateNumber})` }))} loading={!vehicles.data} placeholder={vehicles.data ? 'Choose an active vehicle' : 'Loading…'} data-testid="deal-vehicle" />
       <Grid>
-        <Select label="From" {...f.text('fromLocationId')} placeholder="Choose a location" data-testid="deal-from">
-          {placeOptions}
-        </Select>
-        <Select label="To" {...f.text('toLocationId')} placeholder="Choose a location" data-testid="deal-to">
-          {placeOptions}
-        </Select>
-        <Input label="Opens (Kathmandu time)" type="datetime-local" {...f.text('availableFrom')} required data-testid="deal-opens" />
-        <Input label="Closes (Kathmandu time)" type="datetime-local" {...f.text('availableUntil')} required hint="At most 24 hours after it opens" data-testid="deal-closes" />
-        <Input label="Price (Rs.)" {...f.text('price')} required inputMode="decimal" data-testid="deal-price" />
+        <Select label="From" {...f.pick('fromLocationId')} options={placeOptions} placeholder="Choose a location" data-testid="deal-from" />
+        <Select label="To" {...f.pick('toLocationId')} options={placeOptions} placeholder="Choose a location" data-testid="deal-to" />
+        <DateTimePicker label="Opens (Kathmandu time)" {...f.dateTime('availableFrom')} required data-testid="deal-opens" />
+        <DateTimePicker label="Closes (Kathmandu time)" {...f.dateTime('availableUntil')} required hint="At most 24 hours after it opens" data-testid="deal-closes" />
+        <MoneyField label="Price" {...f.text('price')} required data-testid="deal-price" />
       </Grid>
     </FormDialog>
   );
@@ -82,7 +67,7 @@ function HotDeals() {
         )}
       </PageHeader>
       <Toolbar>
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={['ACTIVE', 'BOOKED', 'CANCELLED'].map((s) => ({ value: s, label: titleCase(s) }))} testId="deals-status" />
+        <Select label="Status" value={status} onChange={setStatus} options={withAll(['ACTIVE', 'BOOKED', 'CANCELLED'].map((s) => ({ value: s, label: titleCase(s) })))} wrapClassName={FILTER} data-testid="deals-status" />
       </Toolbar>
       <PagedTable<AdminHotDeal>
         query={query}

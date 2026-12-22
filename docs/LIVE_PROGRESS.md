@@ -4,7 +4,10 @@
 
 Everything below is committed. Restart the self-paced `/loop` if unattended work is wanted.
 
-Last verified state:
+Last verified state (form controls were unified after this list was written: every control on the
+customer site and in the admin now comes from `apps/web/src/components/ui/controls`, a lint rule
+refuses native controls elsewhere, and `/admin/ui-kit` shows them all; the browser suite still
+passes 175 / 0 failed / 24 skipped on a production build):
 - **API** (`apps/api`): 75 unit + 728 integration tests pass; lint and type-check clean;
   `pnpm audit --prod --audit-level high` passes (one moderate advisory left, mitigated: SF-40).
   The suite also passes with a two-connection database pool.

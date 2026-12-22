@@ -3,10 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { DateTimePicker } from '@/components/ui/date-time-picker';
-import { Select } from '@/components/ui/field';
+import { DateTimePicker, LocationAutocomplete, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
-import { LocationAutocomplete, type PickedLocation } from '@/components/ui/location-autocomplete';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { SupportPhone } from '@/components/layout/support-contact';
@@ -164,13 +162,15 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
   );
 
   const typeSelect = (
-    <Select label="Vehicle type" value={vehicleTypeId} onChange={(e) => setVehicleTypeId(e.target.value)} placeholder="Any vehicle type" icon="car" data-testid="search-vehicle-type" wrapClassName="md:col-span-2">
-      {(types.data ?? []).map((t) => (
-        <option key={t.id} value={t.id}>
-          {t.name} ({t.seatMin === t.seatMax ? t.seatMax : `${t.seatMin}–${t.seatMax}`} seats)
-        </option>
-      ))}
-    </Select>
+    <Select
+      label="Vehicle type"
+      value={vehicleTypeId}
+      onChange={setVehicleTypeId}
+      options={[{ value: '', label: 'Any vehicle type' }, ...(types.data ?? []).map((t) => ({ value: t.id, label: `${t.name} (${t.seatMin === t.seatMax ? t.seatMax : `${t.seatMin}–${t.seatMax}`} seats)` }))]}
+      icon="car"
+      data-testid="search-vehicle-type"
+      wrapClassName="md:col-span-2"
+    />
   );
 
   return (
@@ -181,21 +181,14 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
       </div>
 
       <div id="search-panel" role="tabpanel" aria-labelledby={`search-tab-${tab}`} className="mt-4">
-        <div role="radiogroup" aria-label="Service" className="no-scrollbar relative -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-          {(tab === 'trips' ? TRIP_CHIPS : TOUR_CHIPS).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="radio"
-              aria-checked={chip === c.id}
-              onClick={() => pickChip(c.id)}
-              data-testid={`search-service-${c.id}`}
-              className={cn('shrink-0 rounded-pill px-4 py-2 text-sm font-semibold transition-colors', chip === c.id ? 'bg-primary text-white' : 'bg-tint text-primary-dark hover:brightness-95')}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Service"
+          variant="pills"
+          value={chip}
+          onChange={pickChip}
+          options={(tab === 'trips' ? TRIP_CHIPS : TOUR_CHIPS).map((c) => ({ value: c.id, label: c.label, testId: `search-service-${c.id}` }))}
+          scroll
+        />
 
         {chip === 'multi-city' ? (
           <div className="mt-5 flex flex-col items-center gap-3 rounded-card bg-page px-6 py-10 text-center" data-testid="multi-city-panel">
@@ -245,62 +238,50 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
                 <Select
                   label="City"
                   value={cityId}
-                  onChange={(e) => {
-                    setCityId(e.target.value);
+                  onChange={(v) => {
+                    setCityId(v);
                     setPackageId('');
                     setPlanId('');
                   }}
+                  options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                  loading={cities.loading}
                   placeholder={cities.loading ? 'Loading cities…' : cities.error ? 'Cities could not be loaded' : 'Select a city'}
                   icon="pin"
                   error={errors.city}
                   data-testid="search-city"
-                >
-                  {(cities.data ?? []).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
+                />
                 {chip === 'package' ? (
                   <Select
                     label="Package"
                     value={packageId}
-                    onChange={(e) => {
-                      setPackageId(e.target.value);
-                      if (e.target.value && !pickupAt) setOpenPickup((n) => n + 1);
+                    onChange={(v) => {
+                      setPackageId(v);
+                      if (v && !pickupAt) setOpenPickup((n) => n + 1);
                     }}
+                    options={(packages.data ?? []).map((p) => ({ value: p.id, label: `${p.title} (${p.nights > 0 ? `${p.nights} night${p.nights > 1 ? 's' : ''} / ${p.days} days` : 'day trip'})` }))}
                     disabled={!cityId}
                     placeholder={!cityId ? 'Choose a city first' : packages.loading ? 'Loading packages…' : packages.data?.length === 0 ? 'No packages from this city yet' : 'Select a package'}
+                    emptyText="No packages from this city yet"
                     icon="route"
                     error={errors.package}
                     data-testid="search-package"
-                  >
-                    {(packages.data ?? []).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title} ({p.nights > 0 ? `${p.nights} night${p.nights > 1 ? 's' : ''} / ${p.days} days` : 'day trip'})
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 ) : (
                   <Select
                     label="Duration"
                     value={planId}
-                    onChange={(e) => {
-                      setPlanId(e.target.value);
-                      if (e.target.value && !pickupAt) setOpenPickup((n) => n + 1);
+                    onChange={(v) => {
+                      setPlanId(v);
+                      if (v && !pickupAt) setOpenPickup((n) => n + 1);
                     }}
+                    options={(plans.data ?? []).map((p) => ({ value: p.id, label: p.name || `${p.hours} hours / ${p.km} km` }))}
                     disabled={!cityId}
                     placeholder={!cityId ? 'Choose a city first' : plans.loading ? 'Loading plans…' : plans.data?.length === 0 ? 'No hourly plans in this city yet' : 'Select a duration'}
+                    emptyText="No hourly plans in this city yet"
                     icon="clock"
                     error={errors.plan}
                     data-testid="search-plan"
-                  >
-                    {(plans.data ?? []).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name || `${p.hours} hours / ${p.km} km`}
-                      </option>
-                    ))}
-                  </Select>
+                  />
                 )}
               </>
             )}

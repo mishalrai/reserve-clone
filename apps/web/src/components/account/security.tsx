@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { PasswordField } from '@/components/ui/controls';
 import { Alert, Badge, Card, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api, errorCode, errorMessage } from '@/lib/api';
@@ -75,8 +75,8 @@ function PasswordForm({ user }: { user: Me }) {
       <form onSubmit={submit} noValidate className="mt-4 flex max-w-md flex-col gap-4" data-testid="password-form">
         {error && <Alert testId="password-error">{error}</Alert>}
         <StepUpFields hasPassword={user.hasPassword} proof={proof} onChange={setProof} error={errors.proof} idPrefix="password-stepup" />
-        <Input label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 10 characters. Avoid your name and common passwords." maxLength={128} data-testid="password-new" />
-        <Input label="Repeat new password" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} maxLength={128} data-testid="password-new-again" />
+        <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 10 characters. Avoid your name and common passwords." maxLength={128} data-testid="password-new" />
+        <PasswordField label="Repeat new password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} maxLength={128} data-testid="password-new-again" />
         <div>
           <Button type="submit" loading={busy} data-testid="password-submit">
             {user.hasPassword ? 'Change password' : 'Set password'}

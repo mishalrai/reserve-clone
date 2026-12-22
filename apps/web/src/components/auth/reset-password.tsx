@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Button, LinkButton } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { PasswordField } from '@/components/ui/controls';
 import { Alert, Card } from '@/components/ui/misc';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from './auth-provider';
@@ -73,8 +73,8 @@ export function ResetPassword() {
                 </button>
               </Alert>
             )}
-            <Input label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 10 characters. Avoid your name and common passwords." maxLength={128} data-testid="reset-password" />
-            <Input label="Repeat new password" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} maxLength={128} data-testid="reset-password-again" />
+            <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 10 characters. Avoid your name and common passwords." maxLength={128} data-testid="reset-password" />
+            <PasswordField label="Repeat new password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errors.again} maxLength={128} data-testid="reset-password-again" />
             <Button type="submit" size="lg" loading={busy} data-testid="reset-submit">
               Save new password
             </Button>

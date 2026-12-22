@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { DataTable, FilterInput, PageHeader, Panel, type Column } from '@/components/admin/kit';
+import { DataTable, PageHeader, Panel, type Column, FILTER_WIDE } from '@/components/admin/kit';
 import { Require } from '@/components/admin/session';
 import { adminError, dayToIso, saveBlob, titleCase, today } from '@/components/admin/util';
+import { DateRangePicker, SegmentedControl } from '@/components/ui/controls';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/misc';
 import { api, fetchFile } from '@/lib/api';
 import { METHOD_LABEL, STATUS_LABEL } from '@/lib/booking';
-import { cn } from '@/lib/cn';
 import { useQuery } from '@/lib/hooks';
 import { formatMoney } from '@/lib/money';
 import { DAY } from '@/lib/time';
@@ -143,24 +143,9 @@ function Reports() {
     <>
       <Panel className="mb-5">
         <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="report-form">
-          <div role="radiogroup" aria-label="Report" className="flex flex-wrap gap-2">
-            {REPORTS.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                role="radio"
-                aria-checked={report === r.key}
-                onClick={() => setReport(r.key)}
-                data-testid={`report-pick-${r.key}`}
-                className={cn('min-h-10 rounded-pill border px-4 text-sm font-semibold', report === r.key ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-secondary hover:text-ink')}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl label="Report" variant="pills" size="sm" value={report} onChange={setReport} options={REPORTS.map((r) => ({ value: r.key, label: r.label, testId: `report-pick-${r.key}` }))} />
           <div className="flex flex-wrap items-end gap-3">
-            <FilterInput label="From" value={from} onChange={setFrom} testId="report-from" />
-            <FilterInput label="To" value={to} onChange={setTo} testId="report-to" />
+            <DateRangePicker label="Dates" value={{ from: from, to: to }} onChange={(r) => { setFrom(r.from); setTo(r.to); }} fromTestId="report-from" toTestId="report-to" wrapClassName={FILTER_WIDE} size="sm" hint="Kathmandu calendar days, both included, at most 366 days." error={problem} errorTestId="report-range-error" />
             <Button type="submit" size="sm" loading={q.loading} data-testid="report-run">
               Run report
             </Button>
@@ -168,8 +153,6 @@ function Reports() {
               Download CSV
             </Button>
           </div>
-          <p className="text-xs text-secondary">Kathmandu calendar days, both included, at most 366 days.</p>
-          {problem && <Alert testId="report-range-error">{problem}</Alert>}
           {csvError && <Alert testId="report-csv-error">The download failed. {csvError}</Alert>}
         </form>
       </Panel>

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { ConfirmDialog, DataTable, ErrorBox, FilterInput, Grid, PageHeader, Panel, RowAction, useFields } from '@/components/admin/kit';
+import { ConfirmDialog, DataTable, ErrorBox, Grid, PageHeader, Panel, RowAction, useFields, FILTER_WIDE } from '@/components/admin/kit';
 import { AmountsEditor, FARE_FIELDS, ImageUpload } from '@/components/admin/parts';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminRoute, AdminVehicle, Allocation } from '@/components/admin/types';
@@ -11,7 +11,7 @@ import { adminError, dayToIso, ktmLocalToIso, length, titleCase, today, vehicleT
 import { VehicleDocuments } from '@/components/admin/vehicle-docs';
 import { VehicleForm } from '@/components/admin/vehicle-form';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { DateRangePicker, DateTimePicker, TextField } from '@/components/ui/controls';
 import { Alert, Badge, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -143,8 +143,7 @@ function Calendar({ vehicleId, canManage }: { vehicleId: string; canManage: bool
   return (
     <Panel title="Availability" testId="vehicle-calendar">
       <div className="mb-4 flex flex-wrap items-end gap-3">
-        <FilterInput label="From" value={from} onChange={setFrom} testId="calendar-from" />
-        <FilterInput label="To" value={to} onChange={setTo} min={from} testId="calendar-to" />
+        <DateRangePicker label="Dates" value={{ from: from, to: to }} onChange={(r) => { setFrom(r.from); setTo(r.to); }} fromTestId="calendar-from" toTestId="calendar-to" wrapClassName={FILTER_WIDE} size="sm" />
       </div>
       {!valid ? (
         <Alert tone="warn">Choose a range that ends on or after the day it starts.</Alert>
@@ -214,9 +213,9 @@ function Calendar({ vehicleId, canManage }: { vehicleId: string; canManage: bool
         <form onSubmit={addBlock} noValidate className="mt-5 flex flex-col gap-4 border-t border-line/50 pt-4" data-testid="block-form">
           <h3 className="text-sm font-bold">Block the vehicle (maintenance, private use)</h3>
           <Grid cols={3}>
-            <Input label="Starts (Kathmandu time)" type="datetime-local" {...f.text('startsAt')} required data-testid="block-start" />
-            <Input label="Ends (Kathmandu time)" type="datetime-local" {...f.text('endsAt')} required data-testid="block-end" />
-            <Input label="Reason" {...f.text('reason')} required maxLength={200} data-testid="block-reason" />
+            <DateTimePicker label="Starts (Kathmandu time)" {...f.dateTime('startsAt')} required data-testid="block-start" />
+            <DateTimePicker label="Ends (Kathmandu time)" {...f.dateTime('endsAt')} required data-testid="block-end" />
+            <TextField label="Reason" {...f.text('reason')} required maxLength={200} data-testid="block-reason" />
           </Grid>
           {error && <Alert testId="block-error">{error}</Alert>}
           <div>

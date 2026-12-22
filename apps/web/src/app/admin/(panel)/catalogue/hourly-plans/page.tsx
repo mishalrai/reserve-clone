@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Actions, ConfirmDialog, Dialog, FilterSelect, FormDialog, Grid, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, ConfirmDialog, Dialog, FormDialog, Grid, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { ActiveBadge, AmountsEditor, PRICE_FIELDS, useAllCities, useAllVehicleTypes } from '@/components/admin/parts';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminHourlyPlan } from '@/components/admin/types';
 import { integer, length, required } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select } from '@/components/ui/field';
+import { Checkbox, NumberField, Select, TextField } from '@/components/ui/controls';
 import { PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -27,17 +27,11 @@ function PlanDialog({ plan, onSaved, onClose }: { plan: AdminHourlyPlan | null; 
     <FormDialog title={plan ? `Edit ${plan.name}` : 'Add an hourly plan'} submitLabel={plan ? 'Save changes' : 'Add plan'} onSubmit={submit} onClose={onClose} testId="hourly-plan">
       <Grid>
         {!plan && (
-          <Select label="City" {...f.text('cityId')} placeholder="Choose a city" data-testid="hourly-plan-city">
-            {(cities.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
+          <Select label="City" {...f.pick('cityId')} options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))} placeholder="Choose a city" data-testid="hourly-plan-city" />
         )}
-        <Input label="Name" {...f.text('name')} required maxLength={60} placeholder="e.g. 4 hours / 40 km" data-testid="hourly-plan-name" />
-        <Input label="Hours" {...f.text('hours')} required inputMode="numeric" hint="1 to 24" data-testid="hourly-plan-hours" />
-        <Input label="Kilometres included" {...f.text('km')} required inputMode="numeric" hint="1 to 2000" data-testid="hourly-plan-km" />
+        <TextField label="Name" {...f.text('name')} required maxLength={60} placeholder="e.g. 4 hours / 40 km" data-testid="hourly-plan-name" />
+        <NumberField label="Hours" {...f.text('hours')} required hint="1 to 24" data-testid="hourly-plan-hours" />
+        <NumberField label="Kilometres included" {...f.text('km')} required hint="1 to 2000" data-testid="hourly-plan-km" />
       </Grid>
       {plan && <Checkbox label="Active (offered to customers)" {...f.check('isActive')} data-testid="hourly-plan-active" />}
     </FormDialog>
@@ -91,7 +85,7 @@ function HourlyPlans() {
         </Button>
       </PageHeader>
       <Toolbar>
-        <FilterSelect label="City" value={cityId} onChange={setCityId} options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))} testId="hourly-plans-city" />
+        <Select label="City" value={cityId} onChange={setCityId} options={withAll((cities.data ?? []).map((c) => ({ value: c.id, label: c.name })))} wrapClassName={FILTER} data-testid="hourly-plans-city" />
       </Toolbar>
       <PagedTable<AdminHourlyPlan>
         query={query}

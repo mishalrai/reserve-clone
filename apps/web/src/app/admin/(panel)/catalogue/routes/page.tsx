@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Actions, ConfirmDialog, Dialog, FilterSelect, FormDialog, Grid, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, ConfirmDialog, Dialog, FormDialog, Grid, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { ActiveBadge, AmountsEditor, FARE_FIELDS, useAllCities, useAllVehicleTypes } from '@/components/admin/parts';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminRoute } from '@/components/admin/types';
 import { integer, required } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select } from '@/components/ui/field';
+import { Checkbox, NumberField, Select } from '@/components/ui/controls';
 import { PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -36,27 +36,18 @@ function RouteDialog({ route, onSaved, onClose }: { route: AdminRoute | null; on
     else await api('/admin/routes', { method: 'POST', body: { fromCityId: f.v.fromCityId, toCityId: f.v.toCityId, ...numbers, bothDirections: f.v.bothDirections } });
     onSaved();
   };
-  const options = (cities.data ?? []).map((c) => (
-    <option key={c.id} value={c.id}>
-      {c.name}
-      {c.isActive ? '' : ' (inactive)'}
-    </option>
-  ));
+  const options = (cities.data ?? []).map((c) => ({ value: c.id, label: `${c.name}${c.isActive ? '' : ' (inactive)'}` }));
   return (
     <FormDialog title={route ? `Edit ${route.fromCity.name} → ${route.toCity.name}` : 'Add a route'} submitLabel={route ? 'Save changes' : 'Add route'} onSubmit={submit} onClose={onClose} testId="route">
       <Grid>
         {!route && (
           <>
-            <Select label="From city" {...f.text('fromCityId')} placeholder="Choose a city" data-testid="route-from">
-              {options}
-            </Select>
-            <Select label="To city" {...f.text('toCityId')} placeholder="Choose a city" data-testid="route-to">
-              {options}
-            </Select>
+            <Select label="From city" {...f.pick('fromCityId')} options={options} placeholder="Choose a city" data-testid="route-from" />
+            <Select label="To city" {...f.pick('toCityId')} options={options} placeholder="Choose a city" data-testid="route-to" />
           </>
         )}
-        <Input label="Distance (km)" {...f.text('distanceKm')} required inputMode="numeric" hint="1 to 5000" data-testid="route-distance" />
-        <Input label="Driving time (minutes)" {...f.text('durationMin')} required inputMode="numeric" hint="1 to 10000" data-testid="route-duration" />
+        <NumberField label="Distance (km)" {...f.text('distanceKm')} required hint="1 to 5000" data-testid="route-distance" />
+        <NumberField label="Driving time (minutes)" {...f.text('durationMin')} required hint="1 to 10000" data-testid="route-duration" />
       </Grid>
       {route ? <Checkbox label="Active (offered to customers)" {...f.check('isActive')} data-testid="route-active" /> : <Checkbox label="Also create the return direction" {...f.check('bothDirections')} data-testid="route-both" />}
     </FormDialog>
@@ -113,9 +104,9 @@ function Routes() {
         </Button>
       </PageHeader>
       <Toolbar>
-        <FilterSelect label="From" value={fromCityId} onChange={setFrom} options={cityOptions} testId="routes-from" />
-        <FilterSelect label="To" value={toCityId} onChange={setTo} options={cityOptions} testId="routes-to" />
-        <FilterSelect label="Status" value={isActive} onChange={setIsActive} options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]} testId="routes-active" />
+        <Select label="From" value={fromCityId} onChange={setFrom} options={withAll(cityOptions)} wrapClassName={FILTER} data-testid="routes-from" />
+        <Select label="To" value={toCityId} onChange={setTo} options={withAll(cityOptions)} wrapClassName={FILTER} data-testid="routes-to" />
+        <Select label="Status" value={isActive} onChange={setIsActive} options={withAll([{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }])} wrapClassName={FILTER} data-testid="routes-active" />
       </Toolbar>
       <PagedTable<AdminRoute>
         query={query}

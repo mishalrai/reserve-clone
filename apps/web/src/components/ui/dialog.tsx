@@ -54,6 +54,8 @@ export function Dialog({
       data-testid={testId}
       onCancel={(e) => {
         e.preventDefault();
+        // Escape closes an open picker inside the dialog first, not the dialog.
+        if (ref.current?.querySelector('[data-popover]')) return;
         onClose();
       }}
       onClick={(e) => {

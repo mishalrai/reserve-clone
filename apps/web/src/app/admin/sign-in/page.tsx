@@ -7,7 +7,7 @@ import { isStaffRole, type AdminMe } from '@/components/admin/session';
 import { adminError } from '@/components/admin/util';
 import { signOutProblem, useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input } from '@/components/ui/field';
+import { Checkbox, PasswordField, TextField } from '@/components/ui/controls';
 import { Alert, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -74,8 +74,8 @@ function PasswordStep() {
   return (
     <Frame title="Staff sign in" testId="admin-sign-in">
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <Input label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={errs.email} required maxLength={254} data-testid="admin-email" />
-        <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errs.password} required maxLength={128} data-testid="admin-password" />
+        <TextField label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={errs.email} required maxLength={254} data-testid="admin-email" />
+        <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errs.password} required maxLength={128} data-testid="admin-password" />
         {error && <Alert testId="admin-sign-in-error">{error}</Alert>}
         <Button type="submit" loading={busy} data-testid="admin-sign-in-submit">
           Continue
@@ -137,7 +137,7 @@ function CodeStep() {
   return (
     <Frame title="Second factor" testId="admin-mfa-verify">
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <Input
+        <TextField
           label="Authenticator or recovery code"
           value={code}
           onChange={(e) => setCode(e.target.value)}
@@ -263,7 +263,7 @@ function EnrolStep() {
               {setup.otpauthUri}
             </p>
           </div>
-          <Input label="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} error={fieldError} inputMode="numeric" autoComplete="one-time-code" maxLength={6} data-testid="admin-mfa-code" />
+          <TextField label="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} error={fieldError} inputMode="numeric" autoComplete="one-time-code" maxLength={6} data-testid="admin-mfa-code" />
           {error && <Alert testId="admin-mfa-error">{error}</Alert>}
           <Button type="submit" loading={busy} data-testid="admin-mfa-submit">
             Turn on second factor

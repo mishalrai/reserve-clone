@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { FilterInput, FilterSelect, PagedTable, PageHeader, SearchBox, Toolbar, usePaged } from '@/components/admin/kit';
+import { PagedTable, PageHeader, SearchBox, Toolbar, usePaged, FILTER_WIDE, FILTER, withAll } from '@/components/admin/kit';
 import { Require } from '@/components/admin/session';
 import type { AdminBooking } from '@/components/admin/types';
 import { dayToIso } from '@/components/admin/util';
+import { DateRangePicker, Select } from '@/components/ui/controls';
 import { Badge } from '@/components/ui/misc';
 import { STATUS_LABEL, routeLine, statusTone } from '@/lib/booking';
 import { formatMoney } from '@/lib/money';
@@ -29,9 +30,8 @@ function Bookings() {
     <>
       <Toolbar>
         <SearchBox label="Search" placeholder="Reference, name, phone or email" onSearch={setSearch} maxLength={80} testId="bookings-search" />
-        <FilterSelect label="Status" value={status} onChange={setStatus} all="All except unfinished holds" options={STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} testId="bookings-status" />
-        <FilterInput label="Pickup from" value={from} onChange={setFrom} max={to || undefined} testId="bookings-from" />
-        <FilterInput label="Pickup to" value={to} onChange={setTo} min={from || undefined} testId="bookings-to" />
+        <Select label="Status" value={status} onChange={setStatus} options={withAll(STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })), 'All except unfinished holds')} wrapClassName={FILTER} data-testid="bookings-status" />
+        <DateRangePicker label="Pickup dates" value={{ from: from, to: to }} onChange={(r) => { setFrom(r.from); setTo(r.to); }} fromTestId="bookings-from" toTestId="bookings-to" wrapClassName={FILTER_WIDE} />
       </Toolbar>
       <PagedTable<AdminBooking>
         query={query}

@@ -7,7 +7,7 @@ import { isStaffRole, Require, ROLE_LABEL, useAdmin } from '@/components/admin/s
 import type { AdminUser, AdminUserDetail } from '@/components/admin/types';
 import { dateOnly, titleCase } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/field';
+import { Select } from '@/components/ui/controls';
 import { Badge, PageLoading, Row } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -27,13 +27,7 @@ function RoleDialog({ user, onDone, onClose }: { user: AdminUserDetail; onDone: 
   return (
     <FormDialog title={`Change the role of ${user.fullName}`} submitLabel="Change role" danger onSubmit={submit} onClose={onClose} testId="user-role">
       <p className="text-sm text-secondary">They are signed out everywhere and must sign in again under the new role.</p>
-      <Select label="Role" {...f.text('role')} data-testid="user-role-select">
-        {Object.entries(ROLE_LABEL).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
+      <Select label="Role" {...f.pick('role')} options={Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }))} data-testid="user-role-select" />
     </FormDialog>
   );
 }

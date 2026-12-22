@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { adminError } from '@/components/admin/util';
 import { Button, LinkButton } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { PasswordField } from '@/components/ui/controls';
 import { Alert, PageLoading } from '@/components/ui/misc';
 import { api, errorCode } from '@/lib/api';
 
@@ -104,8 +104,8 @@ export default function AcceptInvitePage() {
       <h1 className="mb-1 text-xl font-extrabold">Choose your password</h1>
       <p className="mb-4 text-sm text-secondary">You have been invited to the Sawari staff area. Choose a password of at least 10 characters that you do not use anywhere else.</p>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="invite-form">
-        <Input label="New password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errs.password} required maxLength={128} autoFocus data-testid="invite-password" />
-        <Input label="New password again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errs.again} required maxLength={128} data-testid="invite-password-again" />
+        <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errs.password} required maxLength={128} autoFocus data-testid="invite-password" />
+        <PasswordField label="New password again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errs.again} required maxLength={128} data-testid="invite-password-again" />
         {error && <Alert testId="invite-error">{error}</Alert>}
         <Button type="submit" loading={busy} data-testid="invite-submit">
           Set password

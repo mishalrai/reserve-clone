@@ -8,7 +8,7 @@ import { useSettings } from '@/components/settings-provider';
 import { VehiclePhoto } from '@/components/search/vehicle-art';
 import { Button, LinkButton } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/field';
+import { TextArea } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { Alert, Badge, Card, EmptyState, PageLoading, Row } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
@@ -366,7 +366,7 @@ function CancelDialog({ booking, onClose, onCancelled }: { booking: Booking; onC
             )}
           </div>
           {error && <Alert testId="cancel-error">{error}</Alert>}
-          <Textarea label="Why are you cancelling?" required value={reason} onChange={(e) => setReason(e.target.value)} error={reasonError} maxLength={300} data-testid="cancel-reason" />
+          <TextArea label="Why are you cancelling?" required value={reason} onChange={(e) => setReason(e.target.value)} error={reasonError} maxLength={300} data-testid="cancel-reason" />
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="outline" onClick={onClose} disabled={busy}>
               Keep booking

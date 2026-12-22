@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Actions, FilterSelect, FormDialog, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, FormDialog, PagedTable, PageHeader, RowAction, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminRefund, RefundStatus } from '@/components/admin/types';
 import { length, optional, pattern, titleCase } from '@/components/admin/util';
-import { Input, Textarea } from '@/components/ui/field';
+import { Select, TextArea, TextField } from '@/components/ui/controls';
 import { Badge } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -30,7 +30,7 @@ function DecideDialog({ refund, approve, onDone, onClose }: { refund: AdminRefun
       <p className="text-sm">
         {formatMoney(refund.amountPaisa)} on booking {refund.booking.reference}. {approve ? 'Approving does not send money; it is settled as a separate step.' : 'The person who asked for it is told the reason.'}
       </p>
-      <Textarea label={approve ? 'Note (optional)' : 'Reason (required)'} {...f.text('note')} maxLength={300} data-testid="refund-note" />
+      <TextArea label={approve ? 'Note (optional)' : 'Reason (required)'} {...f.text('note')} maxLength={300} data-testid="refund-note" />
     </FormDialog>
   );
 }
@@ -47,7 +47,7 @@ function SettleDialog({ refund, onDone, onClose }: { refund: AdminRefund; onDone
       <p className="text-sm">
         {formatMoney(refund.amountPaisa)} on booking {refund.booking.reference}. Record this only once the money has actually been sent; the customer is told.
       </p>
-      <Input label="Transfer reference" {...f.text('reference')} required maxLength={60} hint="The bank transfer reference, or a cash receipt number" data-testid="refund-reference" />
+      <TextField label="Transfer reference" {...f.text('reference')} required maxLength={60} hint="The bank transfer reference, or a cash receipt number" data-testid="refund-reference" />
     </FormDialog>
   );
 }
@@ -69,7 +69,7 @@ function Refunds() {
   return (
     <>
       <Toolbar>
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: LABEL[s] }))} testId="refunds-status" />
+        <Select label="Status" value={status} onChange={setStatus} options={withAll(STATUSES.map((s) => ({ value: s, label: LABEL[s] })))} wrapClassName={FILTER} data-testid="refunds-status" />
       </Toolbar>
       <PagedTable<AdminRefund>
         query={query}

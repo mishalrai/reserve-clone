@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { PasswordField, TextField } from '@/components/ui/controls';
 import { api, errorMessage } from '@/lib/api';
 
 export interface StepUpProof {
@@ -23,9 +23,9 @@ export function StepUpFields({ hasPassword, proof, onChange, error, idPrefix }: 
 
   if (hasPassword) {
     return (
-      <Input
+      <PasswordField
         label="Your current password"
-        type="password"
+       
         autoComplete="current-password"
         value={proof.password ?? ''}
         onChange={(e) => onChange({ password: e.target.value })}
@@ -65,7 +65,7 @@ export function StepUpFields({ hasPassword, proof, onChange, error, idPrefix }: 
           </p>
         )}
       </div>
-      <Input
+      <TextField
         label="Confirmation code from your email"
         inputMode="numeric"
         autoComplete="one-time-code"

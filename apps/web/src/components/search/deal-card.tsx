@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Select } from '@/components/ui/field';
+import { TimePicker } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { Alert, Badge } from '@/components/ui/misc';
 import { useSettings } from '@/components/settings-provider';
@@ -109,13 +109,7 @@ export function DealCard({ deal, selecting, disabled, onSelect }: { deal: HotDea
           </Alert>
         ) : (
           <>
-            <Select label="Pickup time" value={pickupAt} onChange={(e) => setPickupAt(e.target.value)} icon="clock" wrapClassName="mt-4" data-testid="deal-pickup-at">
-              {slots.map((iso) => (
-                <option key={iso} value={iso}>
-                  {formatDateTime(iso)}
-                </option>
-              ))}
-            </Select>
+            <TimePicker label="Pickup time" value={pickupAt} onChange={setPickupAt} options={slots.map((iso) => ({ value: iso, label: formatDateTime(iso) }))} wrapClassName="mt-4" data-testid="deal-pickup-at" />
             <Button className="mt-5 w-full" size="lg" onClick={confirm} data-testid="deal-confirm">
               Reserve this deal
             </Button>

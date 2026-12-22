@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ConfirmDialog, FilterInput, FilterSelect, Mono, PagedTable, PageHeader, RowAction, Toolbar, usePaged } from '@/components/admin/kit';
+import { ConfirmDialog, Mono, PagedTable, PageHeader, RowAction, Toolbar, usePaged, FILTER_WIDE, FILTER, withAll } from '@/components/admin/kit';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminPayment } from '@/components/admin/types';
 import { dayToIso } from '@/components/admin/util';
+import { DateRangePicker, Select } from '@/components/ui/controls';
 import { Badge } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -28,11 +29,10 @@ function Payments() {
   return (
     <>
       <Toolbar>
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={Object.entries(PAYMENT_STATUS_LABEL).map(([value, label]) => ({ value, label }))} testId="payments-status" />
-        <FilterSelect label="Method" value={method} onChange={setMethod} options={Object.entries(METHOD_LABEL).map(([value, label]) => ({ value, label }))} testId="payments-method" />
-        <FilterSelect label="Reconciled" value={reconciled} onChange={setReconciled} options={[{ value: 'true', label: 'Reconciled' }, { value: 'false', label: 'Not reconciled' }]} testId="payments-reconciled" />
-        <FilterInput label="From" value={from} onChange={setFrom} max={to || undefined} testId="payments-from" />
-        <FilterInput label="To" value={to} onChange={setTo} min={from || undefined} testId="payments-to" />
+        <Select label="Status" value={status} onChange={setStatus} options={withAll(Object.entries(PAYMENT_STATUS_LABEL).map(([value, label]) => ({ value, label })))} wrapClassName={FILTER} data-testid="payments-status" />
+        <Select label="Method" value={method} onChange={setMethod} options={withAll(Object.entries(METHOD_LABEL).map(([value, label]) => ({ value, label })))} wrapClassName={FILTER} data-testid="payments-method" />
+        <Select label="Reconciled" value={reconciled} onChange={setReconciled} options={withAll([{ value: 'true', label: 'Reconciled' }, { value: 'false', label: 'Not reconciled' }])} wrapClassName={FILTER} data-testid="payments-reconciled" />
+        <DateRangePicker label="Dates" value={{ from: from, to: to }} onChange={(r) => { setFrom(r.from); setTo(r.to); }} fromTestId="payments-from" toTestId="payments-to" wrapClassName={FILTER_WIDE} />
       </Toolbar>
       <PagedTable<AdminPayment>
         query={query}

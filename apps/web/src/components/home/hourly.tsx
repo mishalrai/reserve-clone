@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { VehiclePhoto } from '@/components/search/vehicle-art';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/field';
+import { Select } from '@/components/ui/controls';
 import { Skeleton } from '@/components/ui/misc';
 import { api } from '@/lib/api';
 import { useQuery } from '@/lib/hooks';
@@ -32,19 +32,15 @@ export function HomeHourly() {
         <Select
           label="City"
           value={cityId}
-          onChange={(e) => setChosen(e.target.value)}
+          onChange={setChosen}
+          options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
           icon="pin"
           wrapClassName="w-full sm:w-56"
           disabled={!cities.data?.length}
-          placeholder={cities.loading ? 'Loading cities…' : cities.error ? 'Cities unavailable' : cities.data?.length ? undefined : 'No cities yet'}
+          loading={cities.loading}
+          placeholder={cities.loading ? 'Loading cities…' : cities.error ? 'Cities unavailable' : 'No cities yet'}
           data-testid="home-hourly-city"
-        >
-          {(cities.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+        />
       </div>
 
       {cities.error || classes.error ? (

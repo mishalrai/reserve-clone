@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { FilterInput, Mono, PagedTable, PageHeader, usePaged } from '@/components/admin/kit';
+import { Mono, PagedTable, PageHeader, usePaged, FILTER_WIDE, FILTER } from '@/components/admin/kit';
 import { Require, ROLE_LABEL, useAdmin } from '@/components/admin/session';
 import type { AuditEntry } from '@/components/admin/types';
 import { dayToIso } from '@/components/admin/util';
+import { DateRangePicker, TextField } from '@/components/ui/controls';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/misc';
 import { formatDateTime } from '@/lib/time';
@@ -49,12 +50,11 @@ function Audit() {
   return (
     <>
       <form onSubmit={submit} noValidate className="mb-4 flex flex-wrap items-end gap-3" data-testid="audit-filters">
-        <FilterInput label="Action starts with" type="text" value={draft.action} onChange={set('action')} testId="audit-action" />
-        <FilterInput label="Target type" type="text" value={draft.targetType} onChange={set('targetType')} testId="audit-target-type" />
-        <FilterInput label="Target id" type="text" value={draft.targetId} onChange={set('targetId')} testId="audit-target-id" />
-        <FilterInput label="Actor id" type="text" value={draft.actorId} onChange={set('actorId')} testId="audit-actor" />
-        <FilterInput label="From" value={draft.from} onChange={set('from')} testId="audit-from" />
-        <FilterInput label="To" value={draft.to} onChange={set('to')} testId="audit-to" />
+        <TextField label="Action starts with" value={draft.action} onChange={(e) => set('action')(e.target.value)} wrapClassName={FILTER} data-testid="audit-action" />
+        <TextField label="Target type" value={draft.targetType} onChange={(e) => set('targetType')(e.target.value)} wrapClassName={FILTER} data-testid="audit-target-type" />
+        <TextField label="Target id" value={draft.targetId} onChange={(e) => set('targetId')(e.target.value)} wrapClassName={FILTER} data-testid="audit-target-id" />
+        <TextField label="Actor id" value={draft.actorId} onChange={(e) => set('actorId')(e.target.value)} wrapClassName={FILTER} data-testid="audit-actor" />
+        <DateRangePicker label="Dates" value={{ from: draft.from, to: draft.to }} onChange={(r) => setDraft((d) => ({ ...d, ...r }))} fromTestId="audit-from" toTestId="audit-to" wrapClassName={FILTER_WIDE} />
         <Button type="submit" size="sm" data-testid="audit-apply">
           Apply
         </Button>

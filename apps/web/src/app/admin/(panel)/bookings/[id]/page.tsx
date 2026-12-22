@@ -8,7 +8,7 @@ import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminBooking, AssignableDriver } from '@/components/admin/types';
 import { adminError, dateOnly, length, money, optional, rupeesText, titleCase, toPaisa } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input, Textarea } from '@/components/ui/field';
+import { MoneyField, TextArea } from '@/components/ui/controls';
 import { Alert, Badge, PageLoading, Row } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api, newIdempotencyKey } from '@/lib/api';
@@ -44,12 +44,11 @@ function ReasonDialog({ booking, kind, onDone, onClose }: { booking: AdminBookin
       <p className="text-sm text-secondary">
         {kind === 'reject' ? 'The customer is told why, and anything paid is put up for a full refund.' : 'The customer is told why. This cannot be undone.'}
       </p>
-      <Textarea label="Reason (shown to the customer)" {...f.text('reason')} maxLength={300} required data-testid={`booking-${kind}-reason`} />
+      <TextArea label="Reason (shown to the customer)" {...f.text('reason')} maxLength={300} required data-testid={`booking-${kind}-reason`} />
       {kind === 'cancel' && (
-        <Input
-          label="Refund amount (Rs.)"
+        <MoneyField
+          label="Refund amount"
           {...f.text('refund')}
-          inputMode="decimal"
           hint={`Leave empty to refund everything still refundable (${formatMoney(refundable)}).`}
           data-testid="booking-cancel-refund"
         />
@@ -72,7 +71,7 @@ function CashDialog({ booking, onDone, onClose }: { booking: AdminBooking; onDon
   return (
     <FormDialog title={`Record cash for ${booking.reference}`} submitLabel="Record cash" onSubmit={submit} onClose={onClose} testId="booking-cash">
       <p className="text-sm text-secondary">Record cash only once it has actually been received. Outstanding: {formatMoney(balance)}.</p>
-      <Input label="Amount received (Rs.)" {...f.text('amount')} inputMode="decimal" required data-testid="booking-cash-amount" />
+      <MoneyField label="Amount received" {...f.text('amount')} required data-testid="booking-cash-amount" />
     </FormDialog>
   );
 }

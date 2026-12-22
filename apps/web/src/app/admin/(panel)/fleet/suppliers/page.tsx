@@ -7,7 +7,7 @@ import { Require, useAdmin } from '@/components/admin/session';
 import type { Supplier } from '@/components/admin/types';
 import { email, length, optional, phone } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { PhoneField, TextField } from '@/components/ui/controls';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 
@@ -26,9 +26,9 @@ function SupplierDialog({ supplier, onSaved, onClose }: { supplier: Supplier | n
   };
   return (
     <FormDialog title={supplier ? `Edit ${supplier.name}` : 'Add a supplier'} submitLabel={supplier ? 'Save changes' : 'Add supplier'} onSubmit={submit} onClose={onClose} testId="supplier">
-      <Input label="Name" {...f.text('name')} required maxLength={80} data-testid="supplier-name" />
-      <Input label="Phone" {...f.text('phone')} hint="International format, e.g. +9779800000000" data-testid="supplier-phone" />
-      <Input label="Email" type="email" {...f.text('email')} maxLength={254} data-testid="supplier-email" />
+      <TextField label="Name" {...f.text('name')} required maxLength={80} data-testid="supplier-name" />
+      <PhoneField label="Phone" {...f.pick('phone')} data-testid="supplier-phone" />
+      <TextField label="Email" type="email" {...f.text('email')} maxLength={254} data-testid="supplier-email" />
       {supplier && (
         <div className="flex flex-wrap items-center gap-3">
           {supplier.logo ? <img src={supplier.logo} alt={`${supplier.name} logo`} className="size-14 rounded-btn bg-field object-contain" /> : <span className="text-sm text-secondary">No logo yet.</span>}

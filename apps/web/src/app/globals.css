@@ -17,6 +17,8 @@
   --color-primary-dark: #1c3a9e;
   --color-tint: #d6e4fd;
   --color-line: #c3d4e9;
+  /* Outline of form controls: 3:1 against the surface and the page (WCAG 1.4.11). */
+  --color-edge: #7c8aa5;
   --color-danger: #c8200f;
   --color-danger-tint: #fdeceb;
   --color-hot: #db2719;
@@ -25,6 +27,8 @@
   --color-info-tint: #e2edff;
   --color-warn: #8a5300;
   --color-warn-tint: #fff3d6;
+  /* Accent on the blue bands (newsletter): focus rings that must show against primary. */
+  --color-sun: #ffd166;
 
   --radius-btn: 4px;
   --radius-tab: 10px;
@@ -66,6 +70,269 @@ label[for] {
 
 button:disabled {
   cursor: not-allowed;
+}
+
+/*
+ * Form controls. Every field in src/components/ui is built from these few classes, so height,
+ * radius, fill, border, focus ring and the disabled / read-only / invalid states cannot drift
+ * apart. `data-size` is the one density switch: `md` (customer pages, forms) is 44px tall;
+ * `sm` (admin filters and tables) is 36px, but stays 44px on touch-width screens.
+ */
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-btn);
+  background: var(--color-field);
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  text-align: left;
+  transition:
+    border-color 150ms,
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.ctl[data-size='sm'] {
+  gap: 0.375rem;
+  padding-inline: 0.625rem;
+}
+@media (min-width: 640px) {
+  .ctl[data-size='sm'] {
+    min-height: 2.25rem;
+  }
+}
+.ctl[data-multiline='true'] {
+  align-items: stretch;
+  padding: 0;
+}
+.ctl:hover {
+  border-color: var(--color-secondary);
+}
+.ctl:focus-within,
+.ctl:focus-visible,
+.ctl[data-open='true'] {
+  border-color: var(--ctl-focus, var(--color-primary));
+  border-radius: var(--radius-btn);
+  background: var(--color-surface);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ctl-focus, var(--color-primary)) 24%, transparent);
+}
+.ctl[data-invalid='true'] {
+  border-color: var(--color-danger);
+}
+.ctl[data-invalid='true']:focus-within,
+.ctl[data-invalid='true']:focus-visible,
+.ctl[data-invalid='true'][data-open='true'] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 22%, transparent);
+}
+.ctl[data-readonly='true'] {
+  border-color: var(--color-line);
+  background: var(--color-page);
+}
+.ctl[data-disabled='true'] {
+  border-color: var(--color-line);
+  background: var(--color-field);
+  color: var(--color-secondary);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.ctl[data-disabled='true'] > * {
+  opacity: 0.75;
+}
+
+/* The native element inside a control: it brings the behaviour, the box brings the look. */
+.ctl-input {
+  flex: 1 1 0%;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+}
+.ctl-input:focus,
+.ctl-input:focus-visible {
+  outline: none;
+  border-radius: 0;
+}
+.ctl-input::placeholder,
+.ctl-placeholder {
+  color: var(--color-secondary);
+  opacity: 1;
+}
+.ctl-input:disabled {
+  cursor: not-allowed;
+}
+.ctl-input::-webkit-search-cancel-button,
+.ctl-input::-webkit-search-decoration {
+  appearance: none;
+}
+/* A formatted reading of the value, drawn over the input while it is not focused. */
+.ctl-mask {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  align-self: stretch;
+  min-width: 0;
+}
+.ctl-mask-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ctl-mask:focus-within > .ctl-mask-text {
+  display: none;
+}
+.ctl-mask[data-masked='true']:not(:focus-within) > .ctl-input {
+  color: transparent;
+}
+textarea.ctl-input {
+  min-height: 6rem;
+  padding: 0.625rem 0.875rem;
+  resize: vertical;
+}
+.ctl[data-size='sm'] textarea.ctl-input {
+  min-height: 4.5rem;
+  padding: 0.5rem 0.625rem;
+}
+.ctl-icon {
+  flex: none;
+  color: var(--color-secondary);
+}
+.ctl-affix {
+  flex: none;
+  color: var(--color-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Small buttons inside a control (clear, show password, open calendar). 44px hit area. */
+.ctl-btn {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline: -0.25rem;
+  border-radius: 9999px;
+  color: var(--color-secondary);
+}
+.ctl-btn::after {
+  position: absolute;
+  inset: -0.5rem;
+  content: '';
+}
+.ctl-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-line) 55%, transparent);
+  color: var(--color-ink);
+}
+.ctl-btn:focus-visible {
+  border-radius: 9999px;
+}
+
+/* Check box, radio and switch: one size, one border, one focus ring. */
+.ctl-check {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ctl-check > input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 1.5px solid var(--color-edge);
+  border-radius: var(--radius-btn);
+  background: var(--color-surface);
+  appearance: none;
+  cursor: pointer;
+  transition:
+    border-color 150ms,
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.ctl-check > input[type='radio'] {
+  border-radius: 9999px;
+}
+.ctl-check > input:hover {
+  border-color: var(--color-primary);
+}
+.ctl-check > input:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+.ctl-check > input:focus-visible {
+  border-radius: var(--radius-btn);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ctl-focus, var(--color-primary)) 24%, transparent);
+}
+.ctl-check > input[type='radio']:focus-visible {
+  border-radius: 9999px;
+}
+.ctl-check > input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+.ctl-check > input:disabled {
+  border-color: var(--color-line);
+  background: var(--color-field);
+  cursor: not-allowed;
+}
+.ctl-check > input:disabled:checked {
+  background: var(--color-muted);
+}
+.ctl-check > svg,
+.ctl-check > span {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--color-surface);
+  opacity: 0;
+  pointer-events: none;
+}
+.ctl-check > span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.ctl-check > input:checked ~ svg,
+.ctl-check > input:checked ~ span {
+  opacity: 1;
+}
+
+.ctl-pop {
+  animation: ctl-pop-in 120ms ease-out;
+}
+.ctl-sheet {
+  animation: ctl-sheet-in 180ms ease-out;
+}
+/* Movement only: text is at full contrast from the first frame. */
+@keyframes ctl-pop-in {
+  from {
+    transform: translateY(-4px);
+  }
+}
+@keyframes ctl-sheet-in {
+  from {
+    transform: translateY(24px);
+  }
 }
 
 dialog::backdrop {

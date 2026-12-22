@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Actions, ConfirmDialog, FilterSelect, FormDialog, Grid, PagedTable, PageHeader, RowAction, SearchBox, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, ConfirmDialog, FormDialog, Grid, PagedTable, PageHeader, RowAction, SearchBox, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { ActiveBadge, useAllCities } from '@/components/admin/parts';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminLocation } from '@/components/admin/types';
 import { decimal, length, money, optional, required, rupeesText, titleCase, toPaisa } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select } from '@/components/ui/field';
+import { Checkbox, MoneyField, NumberField, Select, TextField } from '@/components/ui/controls';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
@@ -71,27 +71,15 @@ function LocationDialog({ location, onSaved, onClose }: { location: AdminLocatio
   return (
     <FormDialog title={location ? `Edit ${location.name}` : 'Add a location'} submitLabel={location ? 'Save changes' : 'Add location'} onSubmit={submit} onClose={onClose} testId="location">
       <Grid>
-        <Input label="Name" {...f.text('name')} required maxLength={80} data-testid="location-name" />
-        <Input label="District" {...f.text('district')} required maxLength={60} data-testid="location-district" />
-        <Select label="Type" {...f.text('type')} disabled={!!location} hint={location ? 'The type cannot change after creation.' : undefined} data-testid="location-type">
-          {TYPES.map((t) => (
-            <option key={t} value={t}>
-              {titleCase(t)}
-            </option>
-          ))}
-        </Select>
+        <TextField label="Name" {...f.text('name')} required maxLength={80} data-testid="location-name" />
+        <TextField label="District" {...f.text('district')} required maxLength={60} data-testid="location-district" />
+        <Select label="Type" {...f.pick('type')} options={TYPES.map((t) => ({ value: t, label: titleCase(t) }))} disabled={!!location} hint={location ? 'The type cannot change after creation.' : undefined} data-testid="location-type" />
         {!isCity && (
-          <Select label="Belongs to city" {...f.text('cityId')} placeholder="Choose a city" data-testid="location-city">
-            {(cities.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
+          <Select label="Belongs to city" {...f.pick('cityId')} options={(cities.data ?? []).map((c) => ({ value: c.id, label: c.name }))} placeholder="Choose a city" data-testid="location-city" />
         )}
-        <Input label="Latitude" {...f.text('lat')} inputMode="decimal" hint="-90 to 90, optional" data-testid="location-lat" />
-        <Input label="Longitude" {...f.text('lng')} inputMode="decimal" hint="-180 to 180, optional" data-testid="location-lng" />
-        <Input label="Pickup charge (Rs.)" {...f.text('pickupCharge')} inputMode="decimal" disabled={!pricing} hint={pricing ? 'Added to a fare when the trip starts or ends here.' : 'Only roles with pricing rights can change charges.'} data-testid="location-charge" />
+        <NumberField label="Latitude" {...f.text('lat')} decimal hint="-90 to 90, optional" data-testid="location-lat" />
+        <NumberField label="Longitude" {...f.text('lng')} decimal hint="-180 to 180, optional" data-testid="location-lng" />
+        <MoneyField label="Pickup charge" {...f.text('pickupCharge')} disabled={!pricing} hint={pricing ? 'Added to a fare when the trip starts or ends here.' : 'Only roles with pricing rights can change charges.'} data-testid="location-charge" />
       </Grid>
       <Checkbox label="Show among popular places" {...f.check('isPopular')} data-testid="location-popular" />
       {location && <Checkbox label="Active (offered to customers)" {...f.check('isActive')} data-testid="location-active" />}
@@ -117,8 +105,8 @@ function Locations() {
       </PageHeader>
       <Toolbar>
         <SearchBox label="Search" placeholder="Name or district" onSearch={setSearch} testId="locations-search" />
-        <FilterSelect label="Type" value={type} onChange={setType} options={TYPES.map((t) => ({ value: t, label: titleCase(t) }))} testId="locations-type" />
-        <FilterSelect label="Status" value={isActive} onChange={setIsActive} options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]} testId="locations-active" />
+        <Select label="Type" value={type} onChange={setType} options={withAll(TYPES.map((t) => ({ value: t, label: titleCase(t) })))} wrapClassName={FILTER} data-testid="locations-type" />
+        <Select label="Status" value={isActive} onChange={setIsActive} options={withAll([{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }])} wrapClassName={FILTER} data-testid="locations-active" />
       </Toolbar>
       <PagedTable<AdminLocation>
         query={query}

@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useDismiss } from '@/lib/hooks';
 import type { LocationRef, Paged } from '@/lib/types';
-import { FieldError, fieldBox, labelClass } from './field';
+import { FieldShell, describedBy, useControlSize, useFieldIds, type ControlSize } from './field';
 import { Icon } from './icons';
 import { Spinner } from './misc';
 
@@ -25,14 +25,18 @@ interface Props {
   disabled?: boolean;
   disabledText?: string;
   error?: string | null;
+  hint?: string;
+  size?: ControlSize;
   testId?: string;
 }
 
 const TYPE_LABEL: Record<LocationRef['type'], string> = { CITY: 'City', AIRPORT: 'Airport', HOTEL: 'Hotel', LANDMARK: 'Landmark' };
 
 /** Search-as-you-type place picker following the ARIA combobox pattern. */
-export function LocationAutocomplete({ label, placeholder, value, onChange, excludeId, disabled, disabledText, error, testId }: Props) {
-  const id = useId();
+export function LocationAutocomplete({ label, placeholder, value, onChange, excludeId, disabled, disabledText, error, hint, size, testId }: Props) {
+  const ids = useFieldIds();
+  const id = ids.id;
+  const sz = useControlSize(size);
   const wrap = useRef<HTMLDivElement>(null);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
@@ -95,104 +99,102 @@ export function LocationAutocomplete({ label, placeholder, value, onChange, excl
   };
 
   return (
-    <div ref={wrap} className="relative">
-      <label htmlFor={id} className={labelClass}>
-        {label}
-      </label>
-      <div className="relative">
-        <Icon name="pin" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-secondary" />
-        <input
-          id={id}
-          type="text"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={`${id}-list`}
-          aria-autocomplete="list"
-          aria-activedescendant={open && active >= 0 ? `${id}-opt-${active}` : undefined}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-err` : undefined}
-          autoComplete="off"
-          spellCheck={false}
-          disabled={disabled}
-          placeholder={disabled && disabledText ? disabledText : placeholder}
-          value={disabled ? '' : shown}
-          data-testid={testId}
-          data-location-id={value?.id ?? ''}
-          onFocus={(e) => {
-            e.currentTarget.select();
-            setOpen(true);
-            load(value ? '' : text, 0);
-          }}
-          onChange={(e) => {
-            if (value) onChange(null);
-            setText(e.target.value);
-            setOpen(true);
-            load(e.target.value, 250);
-          }}
-          onKeyDown={onKeyDown}
-          className={cn(fieldBox, 'pl-10', value && 'pr-10 font-semibold')}
-        />
-        {value && !disabled && (
-          <button
-            type="button"
-            aria-label={`Clear ${label}`}
-            onClick={() => {
-              onChange(null);
-              setText('');
+    <FieldShell ids={ids} label={label} hint={hint} error={error} size={sz} labelFor={id}>
+      <div ref={wrap} className="relative">
+        <div className="ctl" data-size={sz} data-invalid={error ? true : undefined} data-disabled={disabled || undefined}>
+          <Icon name="pin" size={18} className="ctl-icon" />
+          <input
+            id={id}
+            type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={`${id}-list`}
+            aria-autocomplete="list"
+            aria-activedescendant={open && active >= 0 ? `${id}-opt-${active}` : undefined}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy(ids, error, hint)}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={disabled}
+            placeholder={disabled && disabledText ? disabledText : placeholder}
+            value={disabled ? '' : shown}
+            data-testid={testId}
+            data-location-id={value?.id ?? ''}
+            onFocus={(e) => {
+              e.currentTarget.select();
+              setOpen(true);
+              load(value ? '' : text, 0);
             }}
-            className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-secondary hover:bg-line/40 hover:text-ink"
-          >
-            <Icon name="close" size={16} />
-          </button>
-        )}
-      </div>
-      <FieldError id={`${id}-err`}>{error}</FieldError>
-
-      <ul
-        id={`${id}-list`}
-        role="listbox"
-        aria-label={label}
-        hidden={!open}
-        className="absolute left-0 right-0 top-full z-40 mt-2 max-h-72 overflow-y-auto rounded-card border border-line/70 bg-surface py-1 shadow-pop"
-        data-testid={testId ? `${testId}-options` : undefined}
-      >
-        {open && status === 'loading' && !items.length && (
-          <li role="presentation" className="px-4 py-3 text-primary">
-            <Spinner size={16} label="Searching…" />
-          </li>
-        )}
-        {open && status === 'error' && (
-          <li role="presentation" className="px-4 py-3 text-sm text-danger">
-            Places could not be loaded. Keep typing to try again.
-          </li>
-        )}
-        {open && status === 'idle' && !items.length && (
-          <li role="presentation" className="px-4 py-3 text-sm text-secondary">
-            No places match. Try a city, airport or hotel name.
-          </li>
-        )}
-        {open &&
-          items.map((item, i) => (
-            <li
-              key={item.id}
-              id={`${id}-opt-${i}`}
-              role="option"
-              aria-selected={i === active}
-              // Keeps focus in the input so choosing with the mouse does not blur it first.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => choose(item)}
-              onMouseEnter={() => setActive(i)}
-              data-testid="location-option"
-              className={cn('flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5', i === active && 'bg-tint/60')}
+            onChange={(e) => {
+              if (value) onChange(null);
+              setText(e.target.value);
+              setOpen(true);
+              load(e.target.value, 250);
+            }}
+            onKeyDown={onKeyDown}
+            className={cn('ctl-input', value && 'font-semibold')}
+          />
+          {value && !disabled && (
+            <button
+              type="button"
+              aria-label={`Clear ${label}`}
+              onClick={() => {
+                onChange(null);
+                setText('');
+              }}
+              className="ctl-btn"
             >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{item.name}</span>
-                <span className="block truncate text-xs text-secondary">{item.district}</span>
-              </span>
-              <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-secondary">{TYPE_LABEL[item.type]}</span>
+              <Icon name="close" size={16} />
+            </button>
+          )}
+        </div>
+
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          aria-label={label}
+          hidden={!open}
+          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-72 overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-pop"
+          data-testid={testId ? `${testId}-options` : undefined}
+        >
+          {open && status === 'loading' && !items.length && (
+            <li role="presentation" className="px-4 py-3 text-primary">
+              <Spinner size={16} label="Searching…" />
             </li>
-          ))}
-      </ul>
-    </div>
+          )}
+          {open && status === 'error' && (
+            <li role="presentation" className="px-4 py-3 text-sm text-danger">
+              Places could not be loaded. Keep typing to try again.
+            </li>
+          )}
+          {open && status === 'idle' && !items.length && (
+            <li role="presentation" className="px-4 py-3 text-sm text-secondary">
+              No places match. Try a city, airport or hotel name.
+            </li>
+          )}
+          {open &&
+            items.map((item, i) => (
+              <li
+                key={item.id}
+                id={`${id}-opt-${i}`}
+                role="option"
+                aria-selected={i === active}
+                // Keeps focus in the input so choosing with the mouse does not blur it first.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(item)}
+                onMouseEnter={() => setActive(i)}
+                data-testid="location-option"
+                className={cn('flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3.5 py-2', i === active && 'bg-tint/70')}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{item.name}</span>
+                  <span className="block truncate text-xs text-secondary">{item.district}</span>
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-secondary">{TYPE_LABEL[item.type]}</span>
+              </li>
+            ))}
+        </ul>
+      </div>
+    </FieldShell>
   );
 }

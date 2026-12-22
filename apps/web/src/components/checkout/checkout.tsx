@@ -8,7 +8,7 @@ import { useRefreshSettings, useSettings } from '@/components/settings-provider'
 import { CostBreakdown, TermBadges } from '@/components/search/vehicle-card';
 import { VehiclePhoto } from '@/components/search/vehicle-art';
 import { Button, LinkButton } from '@/components/ui/button';
-import { Checkbox, Input, RadioCard, Select, Textarea } from '@/components/ui/field';
+import { Checkbox, PhoneField, RadioCard, Select, TextArea, TextField } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { Alert, Card, EmptyState, PageLoading, Row } from '@/components/ui/misc';
 import { ApiError, api, errorCode, errorMessage, newIdempotencyKey } from '@/lib/api';
@@ -346,26 +346,28 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
             <h2 className={sectionTitle}>Contact information</h2>
             <p className="text-sm text-secondary">The driver and our team will use these details for this trip.</p>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <Input label="Full name" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={80} data-testid="checkout-name" wrapClassName="md:col-span-2" />
-              <Input label="Phone number" required type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} hint="With country code" icon="phone" data-testid="checkout-phone" />
-              <Input label="Email address" required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} icon="mail" data-testid="checkout-email" />
+              <TextField label="Full name" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={80} data-testid="checkout-name" wrapClassName="md:col-span-2" />
+              <PhoneField label="Phone number" required value={phone} onChange={setPhone} error={errors.phone} data-testid="checkout-phone" />
+              <TextField label="Email address" required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} icon="mail" data-testid="checkout-email" />
             </div>
           </Card>
 
           <Card className="p-5">
             <h2 className={sectionTitle}>Pickup and drop-off</h2>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <Input label="Pickup point" required value={pickupPoint} onChange={(e) => setPickupPoint(e.target.value)} error={errors.pickupPoint} placeholder="Hotel, street or landmark" icon="pin" maxLength={200} data-testid="checkout-pickup-point" />
-              <Input label="Drop-off point" value={dropoffPoint} onChange={(e) => setDropoffPoint(e.target.value)} placeholder={selfDrive ? 'Where you will return the vehicle' : 'Hotel, street or landmark'} icon="pin" maxLength={200} data-testid="checkout-dropoff-point" />
-              <Select label="Passengers" value={String(passengers)} onChange={(e) => setPassengers(Number(e.target.value))} icon="user" data-testid="checkout-passengers">
-                {Array.from({ length: Math.min(60, Math.max(1, booking.vehicle.seats)) }, (_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    {i + 1}
-                  </option>
-                ))}
-              </Select>
-              <Input label="Flight number (optional)" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} error={errors.flightNumber} hint="For airport pickups, so the driver can follow delays" maxLength={10} data-testid="checkout-flight" />
-              <Textarea label="Notes for the driver (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} wrapClassName="md:col-span-2" data-testid="checkout-notes" />
+              <TextField label="Pickup point" required value={pickupPoint} onChange={(e) => setPickupPoint(e.target.value)} error={errors.pickupPoint} placeholder="Hotel, street or landmark" icon="pin" maxLength={200} data-testid="checkout-pickup-point" />
+              <TextField label="Drop-off point" value={dropoffPoint} onChange={(e) => setDropoffPoint(e.target.value)} placeholder={selfDrive ? 'Where you will return the vehicle' : 'Hotel, street or landmark'} icon="pin" maxLength={200} data-testid="checkout-dropoff-point" />
+              <Select
+                label="Passengers"
+                value={String(passengers)}
+                onChange={(v) => setPassengers(Number(v))}
+                options={Array.from({ length: Math.min(60, Math.max(1, booking.vehicle.seats)) }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
+                searchable={false}
+                icon="user"
+                data-testid="checkout-passengers"
+              />
+              <TextField label="Flight number (optional)" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} error={errors.flightNumber} hint="For airport pickups, so the driver can follow delays" maxLength={10} data-testid="checkout-flight" />
+              <TextArea label="Notes for the driver (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} wrapClassName="md:col-span-2" data-testid="checkout-notes" />
             </div>
           </Card>
 
@@ -528,7 +530,7 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
               </div>
             ) : (
               <form onSubmit={applyPromo} noValidate className="flex items-start gap-2">
-                <Input label="Promo code" hideLabel placeholder="Promo code" value={promo} onChange={(e) => {
+                <TextField label="Promo code" hideLabel placeholder="Promo code" value={promo} onChange={(e) => {
                     setPromo(e.target.value);
                     setPromoError(null);
                   }}

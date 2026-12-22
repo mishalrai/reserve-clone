@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { VehiclePhoto } from '@/components/search/vehicle-art';
 import { Button, LinkButton } from '@/components/ui/button';
-import { Switch } from '@/components/ui/field';
+import { Switch } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { Alert, Badge, EmptyState, Pagination, Skeleton } from '@/components/ui/misc';
 import { api, errorMessage } from '@/lib/api';

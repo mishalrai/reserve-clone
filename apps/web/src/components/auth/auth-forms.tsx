@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input } from '@/components/ui/field';
+import { Checkbox, PasswordField, PhoneField, SegmentedControl, TextField } from '@/components/ui/controls';
 import { Alert } from '@/components/ui/misc';
 import { ApiError, api, errorCode, errorMessage } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { EMAIL_RE, PHONE_RE } from '@/lib/config';
 import { useNow } from '@/lib/hooks';
 import type { SessionTokens } from '@/lib/types';
@@ -203,7 +202,7 @@ export function AuthForms({
     });
 
   const codeField = (
-    <Input
+    <TextField
       label="6-digit code"
       value={code}
       onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -239,8 +238,8 @@ export function AuthForms({
       {screen === 'signin' && (
         <>
           <form onSubmit={submitSignIn} noValidate className="flex flex-col gap-4">
-            <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
-            <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} icon="lock" data-testid="auth-password" />
+            <TextField label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
+            <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} icon="lock" data-testid="auth-password" />
             <div className="-mt-1 text-right">
               <TextLink onClick={() => setScreen('forgot')} testId="auth-forgot">
                 Forgot password?
@@ -266,11 +265,11 @@ export function AuthForms({
       {screen === 'register' && (
         <>
           <form onSubmit={submitRegister} noValidate className="flex flex-col gap-4">
-            <Input label="Full name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} error={fieldErrors.fullName} icon="user" maxLength={80} data-testid="auth-name" />
-            <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
-            <Input
+            <TextField label="Full name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} error={fieldErrors.fullName} icon="user" maxLength={80} data-testid="auth-name" />
+            <TextField label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
+            <PasswordField
               label="Password"
-              type="password"
+             
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -325,38 +324,22 @@ export function AuthForms({
       {screen === 'otp' && (
         <>
           <form onSubmit={submitOtpRequest} noValidate className="flex flex-col gap-4">
-            <div role="radiogroup" aria-label="Where to send the code" className="grid grid-cols-2 gap-1 rounded-tab bg-field p-1">
-              {(['email', 'phone'] as const).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={channel === c}
-                  onClick={() => {
-                    setChannel(c);
-                    setFieldErrors({});
-                  }}
-                  data-testid={`auth-otp-${c}`}
-                  className={cn('rounded-[8px] px-3 py-2 text-sm font-semibold', channel === c ? 'bg-surface text-primary shadow-card' : 'text-secondary')}
-                >
-                  {c === 'email' ? 'Email address' : 'Phone number'}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Where to send the code"
+              value={channel}
+              onChange={(c) => {
+                setChannel(c);
+                setFieldErrors({});
+              }}
+              options={[
+                { value: 'email', label: 'Email address', testId: 'auth-otp-email' },
+                { value: 'phone', label: 'Phone number', testId: 'auth-otp-phone' },
+              ]}
+            />
             {channel === 'email' ? (
-              <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
+              <TextField label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
             ) : (
-              <Input
-                label="Phone number"
-                type="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                error={fieldErrors.phone}
-                hint="With country code. The number must already be verified on your account."
-                icon="phone"
-                data-testid="auth-phone"
-              />
+              <PhoneField label="Phone number" value={phone} onChange={setPhone} error={fieldErrors.phone} hint="The number must already be verified on your account." data-testid="auth-phone" />
             )}
             <Button type="submit" size="lg" loading={busy} data-testid="auth-submit">
               Continue
@@ -388,7 +371,7 @@ export function AuthForms({
       {screen === 'forgot' && (
         <form onSubmit={submitForgot} noValidate className="flex flex-col gap-4">
           <p className="text-sm text-secondary">Enter the email on your account and we will send a link to choose a new password.</p>
-          <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
+          <TextField label="Email address" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} icon="mail" data-testid="auth-email" />
           <Button type="submit" size="lg" loading={busy} data-testid="auth-submit">
             Send reset link
           </Button>

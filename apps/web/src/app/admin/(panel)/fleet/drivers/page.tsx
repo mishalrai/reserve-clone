@@ -7,7 +7,7 @@ import { Require } from '@/components/admin/session';
 import type { Driver } from '@/components/admin/types';
 import { dateOnly, length, pattern, phone } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { DatePicker, PhoneField, Select, TextField } from '@/components/ui/controls';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 
@@ -41,17 +41,11 @@ function DriverDialog({ driver, onSaved, onClose }: { driver: Driver | null; onS
   return (
     <FormDialog title={driver ? `Edit ${driver.fullName}` : 'Add a driver'} submitLabel={driver ? 'Save changes' : 'Add driver'} onSubmit={submit} onClose={onClose} testId="driver">
       <Grid>
-        <Input label="Full name" {...f.text('fullName')} required maxLength={80} data-testid="driver-name" />
-        <Input label="Phone" {...f.text('phone')} required hint="International format, e.g. +9779800000000" data-testid="driver-phone" />
-        <Input label="Licence number" {...f.text('licenseNumber')} required maxLength={40} data-testid="driver-licence" />
-        <Input label="Licence expires on" type="date" {...f.text('licenseExpiresOn')} data-testid="driver-licence-expiry" />
-        <Select label="Supplier" {...f.text('supplierId')} placeholder="No supplier" data-testid="driver-supplier">
-          {(suppliers.data ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
+        <TextField label="Full name" {...f.text('fullName')} required maxLength={80} data-testid="driver-name" />
+        <PhoneField label="Phone" {...f.pick('phone')} required data-testid="driver-phone" />
+        <TextField label="Licence number" {...f.text('licenseNumber')} required maxLength={40} data-testid="driver-licence" />
+        <DatePicker label="Licence expires on" {...f.pick('licenseExpiresOn')} data-testid="driver-licence-expiry" />
+        <Select label="Supplier" {...f.pick('supplierId')} options={[{ value: '', label: 'No supplier' }, ...(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} data-testid="driver-supplier" />
       </Grid>
     </FormDialog>
   );

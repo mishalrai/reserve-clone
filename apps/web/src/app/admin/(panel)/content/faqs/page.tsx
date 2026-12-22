@@ -6,7 +6,7 @@ import { ActiveBadge } from '@/components/admin/parts';
 import { Require } from '@/components/admin/session';
 import { integer, length } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Textarea } from '@/components/ui/field';
+import { Checkbox, NumberField, TextArea, TextField } from '@/components/ui/controls';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 
@@ -28,9 +28,9 @@ function FaqDialog({ faq, onSaved, onClose }: { faq: Faq | null; onSaved: () => 
   };
   return (
     <FormDialog title={faq ? 'Edit question' : 'Add a question'} submitLabel={faq ? 'Save changes' : 'Add question'} onSubmit={submit} onClose={onClose} testId="faq">
-      <Input label="Question" {...f.text('question')} required maxLength={300} data-testid="faq-question" />
-      <Textarea label="Answer" {...f.text('answer')} maxLength={5000} className="min-h-40" data-testid="faq-answer" />
-      <Input label="Sort order" {...f.text('sortOrder')} inputMode="numeric" hint="0 to 10000; lower comes first" data-testid="faq-sort" />
+      <TextField label="Question" {...f.text('question')} required maxLength={300} data-testid="faq-question" />
+      <TextArea label="Answer" {...f.text('answer')} maxLength={5000} className="min-h-40" data-testid="faq-answer" />
+      <NumberField label="Sort order" {...f.text('sortOrder')} hint="0 to 10000; lower comes first" data-testid="faq-sort" />
       <Checkbox label="Published (visible on the site)" {...f.check('published')} data-testid="faq-published" />
     </FormDialog>
   );

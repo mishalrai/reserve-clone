@@ -5,7 +5,7 @@ import { ConfirmDialog, ErrorBox, Grid, PageHeader, Panel, useFields } from '@/c
 import { Require } from '@/components/admin/session';
 import { decimal, email, integer, length, money, rupeesText, toPaisa, type Rule } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input } from '@/components/ui/field';
+import { Checkbox, MoneyField, NumberField, TextField } from '@/components/ui/controls';
 import { Alert, PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api, ApiError } from '@/lib/api';
@@ -111,7 +111,7 @@ function Form({ settings, onSaved }: { settings: Settings; onSaved: (s: Settings
       <Panel title="Booking rules">
         <Grid>
           {NUMBERS.map((n) => (
-            <Input key={n.key} label={`${n.label} (${n.unit})`} {...text(n.key)} inputMode={n.whole ? 'numeric' : 'decimal'} hint={`${n.help} Allowed: ${n.min} to ${n.max}.`} data-testid={`setting-${n.key}`} />
+            <TextField key={n.key} label={`${n.label} (${n.unit})`} {...text(n.key)} inputMode={n.whole ? 'numeric' : 'decimal'} hint={`${n.help} Allowed: ${n.min} to ${n.max}.`} data-testid={`setting-${n.key}`} />
           ))}
         </Grid>
         <Checkbox className="mt-4" label="Cash bookings need staff confirmation before they are confirmed" checked={f.v.cashConfirmationRequired as boolean} onChange={(e) => f.set('cashConfirmationRequired', e.target.checked)} data-testid="setting-cashConfirmationRequired" />
@@ -123,8 +123,8 @@ function Form({ settings, onSaved }: { settings: Settings; onSaved: (s: Settings
         <ol className="flex flex-col gap-3">
           {tiers.map((t, i) => (
             <li key={t.key} className="flex flex-wrap items-end gap-3" data-testid="setting-tier">
-              <Input label={`Tier ${i + 1}: at least this many hours before pickup`} value={t.minHoursBefore} onChange={(e) => setTiers((ts) => ts.map((x) => (x.key === t.key ? { ...x, minHoursBefore: e.target.value } : x)))} inputMode="decimal" wrapClassName="w-full sm:w-72" data-testid="setting-tier-hours" />
-              <Input label={`Tier ${i + 1}: refund (%)`} value={t.refundPercent} onChange={(e) => setTiers((ts) => ts.map((x) => (x.key === t.key ? { ...x, refundPercent: e.target.value } : x)))} inputMode="numeric" wrapClassName="w-full sm:w-40" data-testid="setting-tier-percent" />
+              <NumberField label={`Tier ${i + 1}: at least this many hours before pickup`} value={t.minHoursBefore} onChange={(e) => setTiers((ts) => ts.map((x) => (x.key === t.key ? { ...x, minHoursBefore: e.target.value } : x)))} decimal wrapClassName="w-full sm:w-72" data-testid="setting-tier-hours" />
+              <NumberField label={`Tier ${i + 1}: refund (%)`} value={t.refundPercent} onChange={(e) => setTiers((ts) => ts.map((x) => (x.key === t.key ? { ...x, refundPercent: e.target.value } : x)))} wrapClassName="w-full sm:w-40" data-testid="setting-tier-percent" />
               <Button size="sm" variant="ghost" className="text-danger" onClick={() => setTiers((ts) => ts.filter((x) => x.key !== t.key))} data-testid="setting-tier-remove">
                 Remove tier {i + 1}
               </Button>
@@ -150,14 +150,14 @@ function Form({ settings, onSaved }: { settings: Settings; onSaved: (s: Settings
           </p>
         )}
         <div className="mt-4 max-w-xs">
-          <Input label="Transaction fee kept from a refund (Rs.)" {...text('refundFee')} inputMode="decimal" hint="0 or more." data-testid="setting-refundTransactionFeePaisa" />
+          <MoneyField label="Transaction fee kept from a refund" {...text('refundFee')} hint="0 or more." data-testid="setting-refundTransactionFeePaisa" />
         </div>
       </Panel>
 
       <Panel title="Support contact">
         <Grid>
-          <Input label="Support phone" {...text('supportPhone')} maxLength={30} hint="3 to 30 characters, shown to customers." data-testid="setting-supportPhone" />
-          <Input label="Support email" type="email" {...text('supportEmail')} maxLength={254} data-testid="setting-supportEmail" />
+          <TextField label="Support phone" {...text('supportPhone')} maxLength={30} hint="3 to 30 characters, shown to customers." data-testid="setting-supportPhone" />
+          <TextField label="Support email" type="email" {...text('supportEmail')} maxLength={254} data-testid="setting-supportEmail" />
         </Grid>
       </Panel>
 

@@ -4,14 +4,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog as BaseDialog } from '@/components/ui/dialog';
-import { fieldBox } from '@/components/ui/field';
+import { ControlDefaults, SearchField, type SelectOption } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { Alert, Pagination, Skeleton } from '@/components/ui/misc';
 import { api, errorCode } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useQuery, type Query } from '@/lib/hooks';
 import type { Paged } from '@/lib/types';
-import { adminError, requestIdOf, type Rule } from './util';
+import { adminError, isoToKtmLocal, ktmLocalToIso, requestIdOf, type Rule } from './util';
 
 // ───────────── page furniture ─────────────
 
@@ -75,77 +75,37 @@ export function ErrorBox({ error, onRetry, title = 'This could not be loaded', t
   );
 }
 
-/** Filters above a table. */
+/** Filters above a table: every control in it is the compact size. */
 export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="mb-4 flex flex-wrap items-end gap-3 [&>*]:min-w-0">{children}</div>;
-}
-
-/** A compact labelled select for filters. */
-export function FilterSelect({
-  label,
-  value,
-  onChange,
-  options,
-  all = 'All',
-  testId,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-  all?: string | null;
-  testId?: string;
-}) {
-  const id = useId();
   return (
-    <div className="w-full sm:w-44">
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-secondary">
-        {label}
-      </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cn(fieldBox, 'py-2')} data-testid={testId}>
-        {all !== null && <option value="">{all}</option>}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <ControlDefaults size="sm">
+      <div className="mb-4 flex flex-wrap items-end gap-3 [&>*]:min-w-0">{children}</div>
+    </ControlDefaults>
   );
 }
 
-export function FilterInput({ label, value, onChange, type = 'date', testId, max, min }: { label: string; value: string; onChange: (value: string) => void; type?: 'date' | 'text'; testId?: string; max?: string; min?: string }) {
-  const id = useId();
-  return (
-    <div className="w-full sm:w-44">
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-secondary">
-        {label}
-      </label>
-      <input id={id} type={type} value={value} max={max} min={min} onChange={(e) => onChange(e.target.value)} className={cn(fieldBox, 'py-2')} data-testid={testId} />
-    </div>
-  );
-}
+/** Width of one filter in a toolbar: full width on phones, a fixed column from there up. */
+export const FILTER = 'w-full sm:w-44';
+export const FILTER_WIDE = 'w-full sm:w-72';
+
+/** "All" followed by the choices: the options of a filter select. */
+export const withAll = (options: SelectOption[], all = 'All'): SelectOption[] => [{ value: '', label: all }, ...options];
 
 /** Search that runs on Enter or the button, not on every keystroke. */
 export function SearchBox({ label = 'Search', placeholder, onSearch, testId, maxLength = 60 }: { label?: string; placeholder?: string; onSearch: (term: string) => void; testId?: string; maxLength?: number }) {
-  const id = useId();
   const [term, setTerm] = useState('');
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onSearch(term.trim());
-  };
   return (
-    <form onSubmit={submit} role="search" className="w-full sm:w-72">
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-secondary">
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <input id={id} type="search" value={term} maxLength={maxLength} placeholder={placeholder} onChange={(e) => setTerm(e.target.value)} className={cn(fieldBox, 'min-w-0 py-2')} data-testid={testId} />
-        <Button type="submit" size="sm" variant="outline" aria-label={`Run ${label.toLowerCase()}`} data-testid={testId ? `${testId}-go` : undefined}>
-          <Icon name="search" size={16} />
-        </Button>
-      </div>
-    </form>
+    <SearchField
+      label={label}
+      value={term}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      onChange={(e) => setTerm(e.target.value)}
+      onSearch={onSearch}
+      wrapClassName={FILTER_WIDE}
+      data-testid={testId}
+      goTestId={testId ? `${testId}-go` : undefined}
+    />
   );
 }
 
@@ -392,7 +352,7 @@ export function FormDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>('input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)')?.focus();
+    formRef.current?.querySelector<HTMLElement>('input:not([type=hidden]):not([type=file]):not(:disabled), textarea:not(:disabled), button[role=combobox]:not(:disabled)')?.focus();
   }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -453,8 +413,21 @@ export function useFields<T extends Values>(initial: T) {
   /** Props for a text-like control. */
   const text = <K extends keyof T>(key: K) => ({
     value: v[key] as string,
-    onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => set(key, e.target.value as T[K]),
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(key, e.target.value as T[K]),
     error: errs[key] ?? null,
+  });
+  /** Props for a control that reports its value directly (select, date picker, phone). */
+  const pick = <K extends keyof T>(key: K) => ({
+    value: v[key] as string,
+    onChange: (value: string) => set(key, value as T[K]),
+    error: errs[key] ?? null,
+  });
+  /** Props for an editable date-and-time picker over a Kathmandu `YYYY-MM-DDTHH:MM` field. */
+  const dateTime = <K extends keyof T>(key: K) => ({
+    value: ktmLocalToIso(v[key] as string),
+    onChange: (iso: string | null) => set(key, isoToKtmLocal(iso) as T[K]),
+    error: errs[key] ?? null,
+    editable: true,
   });
   /** Props for a checkbox. */
   const check = <K extends keyof T>(key: K) => ({
@@ -473,7 +446,7 @@ export function useFields<T extends Values>(initial: T) {
     setErrs(next);
     return Object.keys(next).length === 0;
   };
-  return { v, set, text, check, errs, setErrs, validate, setAll: setV };
+  return { v, set, text, pick, dateTime, check, errs, setErrs, validate, setAll: setV };
 }
 
 /** Two-column grid for form fields that collapses on small screens. */

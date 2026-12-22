@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Actions, ConfirmDialog, Dialog, FilterSelect, FormDialog, Grid, Mono, PagedTable, PageHeader, RowAction, SearchBox, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, ConfirmDialog, Dialog, FormDialog, Grid, Mono, PagedTable, PageHeader, RowAction, SearchBox, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { ActiveBadge } from '@/components/admin/parts';
 import { Require, useAdmin } from '@/components/admin/session';
 import type { Promo } from '@/components/admin/types';
 import { integer, isoToKtmLocal, ktmLocalToIso, length, money, optional, pattern, rupeesText, toPaisa } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Select } from '@/components/ui/field';
+import { Checkbox, CheckboxGroup, DateTimePicker, MoneyField, NumberField, Select, TextField } from '@/components/ui/controls';
 import { Badge } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -76,28 +76,18 @@ function PromoDialog({ promo, onSaved, onClose }: { promo: Promo | null; onSaved
   return (
     <FormDialog title={promo ? `Edit ${promo.code}` : 'Add a promo code'} submitLabel={promo ? 'Save changes' : 'Create code'} onSubmit={submit} onClose={onClose} size="lg" testId="promo">
       <Grid>
-        <Input label="Code" {...f.text('code')} required maxLength={30} disabled={used} hint={used ? 'The code and type cannot change once it has been used.' : 'Stored in upper case'} data-testid="promo-code" />
-        <Input label="Description" {...f.text('description')} required maxLength={200} data-testid="promo-description" />
-        <Select label="Type" {...f.text('type')} disabled={used} data-testid="promo-type">
-          <option value="PERCENT">Percentage off</option>
-          <option value="FIXED">Fixed amount off</option>
-        </Select>
-        <Input label={percent ? 'Percentage (1 to 100)' : 'Discount (Rs.)'} {...f.text('value')} required inputMode="decimal" data-testid="promo-value" />
-        {percent && <Input label="Largest discount (Rs., optional)" {...f.text('maxDiscount')} inputMode="decimal" data-testid="promo-max-discount" />}
-        <Input label="Minimum booking amount (Rs.)" {...f.text('minAmount')} inputMode="decimal" data-testid="promo-min-amount" />
-        <Input label="Starts (Kathmandu time)" type="datetime-local" {...f.text('startsAt')} required data-testid="promo-starts" />
-        <Input label="Ends (Kathmandu time)" type="datetime-local" {...f.text('endsAt')} required data-testid="promo-ends" />
-        <Input label="Total uses allowed (optional)" {...f.text('usageLimit')} inputMode="numeric" hint="Empty means no limit" data-testid="promo-usage-limit" />
-        <Input label="Uses per customer" {...f.text('perUserLimit')} inputMode="numeric" hint="1 to 1000" data-testid="promo-per-user" />
+        <TextField label="Code" {...f.text('code')} required maxLength={30} disabled={used} hint={used ? 'The code and type cannot change once it has been used.' : 'Stored in upper case'} data-testid="promo-code" />
+        <TextField label="Description" {...f.text('description')} required maxLength={200} data-testid="promo-description" />
+        <Select label="Type" {...f.pick('type')} options={[{ value: 'PERCENT', label: 'Percentage off' }, { value: 'FIXED', label: 'Fixed amount off' }]} disabled={used} data-testid="promo-type" />
+        {percent ? <NumberField label="Percentage (1 to 100)" {...f.text('value')} required suffix="%" data-testid="promo-value" /> : <MoneyField label="Discount" {...f.text('value')} required data-testid="promo-value" />}
+        {percent && <MoneyField label="Largest discount (optional)" {...f.text('maxDiscount')} data-testid="promo-max-discount" />}
+        <MoneyField label="Minimum booking amount" {...f.text('minAmount')} data-testid="promo-min-amount" />
+        <DateTimePicker label="Starts (Kathmandu time)" {...f.dateTime('startsAt')} required data-testid="promo-starts" />
+        <DateTimePicker label="Ends (Kathmandu time)" {...f.dateTime('endsAt')} required data-testid="promo-ends" />
+        <NumberField label="Total uses allowed (optional)" {...f.text('usageLimit')} hint="Empty means no limit" data-testid="promo-usage-limit" />
+        <NumberField label="Uses per customer" {...f.text('perUserLimit')} hint="1 to 1000" data-testid="promo-per-user" />
       </Grid>
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold">Services it applies to (none ticked means every service)</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {SERVICES.map((s) => (
-            <Checkbox key={s} label={SERVICE_LABEL[s]} checked={services.includes(s)} onChange={(e) => setServices((list) => (e.target.checked ? [...list, s] : list.filter((x) => x !== s)))} data-testid={`promo-service-${s}`} />
-          ))}
-        </div>
-      </fieldset>
+      <CheckboxGroup label="Services it applies to (none ticked means every service)" inline value={services} onChange={setServices} options={SERVICES.map((s) => ({ value: s, label: SERVICE_LABEL[s], testId: `promo-service-${s}` }))} />
       {promo && <Checkbox label="Active (can be redeemed)" {...f.check('isActive')} data-testid="promo-active" />}
     </FormDialog>
   );
@@ -167,7 +157,7 @@ function Promotions() {
       </PageHeader>
       <Toolbar>
         <SearchBox label="Search" placeholder="Code or description" onSearch={setSearch} testId="promos-search" />
-        <FilterSelect label="Status" value={isActive} onChange={setIsActive} options={[{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }]} testId="promos-active" />
+        <Select label="Status" value={isActive} onChange={setIsActive} options={withAll([{ value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }])} wrapClassName={FILTER} data-testid="promos-active" />
       </Toolbar>
       <PagedTable<Promo>
         query={query}

@@ -3,7 +3,7 @@ import { query } from '../../support/db';
 import { expect, test } from '../../support/fixtures';
 import { createStaff, openAdminAs } from '../../support/staff';
 import { ktmTime } from '../../support/time';
-import { openAs, rupees } from '../../support/ui';
+import { chooseOption, openAs, rupees } from '../../support/ui';
 
 /**
  * A refund passes through three pairs of hands: staff who cancel (and so request it), finance
@@ -60,7 +60,7 @@ test('staff cancellation with refund: the canceller cannot approve it; finance a
   await test.step('the person who cancelled cannot approve their own refund', async () => {
     await page.getByRole('link', { name: 'Decide and settle refunds' }).click();
     await expect(page).toHaveURL(/\/admin\/finance\/refunds$/);
-    await page.getByTestId('refunds-status').selectOption('REQUESTED');
+    await chooseOption(page.getByTestId('refunds-status'), 'REQUESTED');
     const row = rowWith(page, 'refunds-table', booking.reference);
     await expect(row).toHaveCount(1);
     await row.getByTestId('refund-approve').click();

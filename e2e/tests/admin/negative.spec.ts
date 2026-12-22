@@ -6,7 +6,7 @@ import { auditActions, bookingById, query, revokeSessionsOfUser } from '../../su
 import { expect, test } from '../../support/fixtures';
 import { createStaff, openAdminAs, staffApi, staffToken } from '../../support/staff';
 import { ktmTime } from '../../support/time';
-import { rupees } from '../../support/ui';
+import { chooseOption, rupees } from '../../support/ui';
 
 /** Requests the page sends to an admin endpoint whose path ends with `suffix`. */
 function watch(page: Page, method: string, suffix: string): string[] {
@@ -32,7 +32,7 @@ test('session expiry mid-use: the next action sends staff to sign-in and no data
   await revokeSessionsOfUser(staff.id);
 
   // The next thing they do: change a filter.
-  await page.getByTestId('bookings-status').selectOption('PENDING_CONFIRMATION');
+  await chooseOption(page.getByTestId('bookings-status'), 'PENDING_CONFIRMATION');
   await expect(page).toHaveURL(/\/admin\/sign-in\?next=%2Fadmin%2Fbookings$/);
   await expect(page.getByTestId('admin-sign-in')).toBeVisible();
   // Nothing of the admin area is left behind.
@@ -239,8 +239,8 @@ test('staff cannot record cash on, or reconcile a payment for, their own booking
 
   await test.step('reconciling the payment for their own booking is refused, though they did not record it', async () => {
     await page.goto('/admin/finance/payments');
-    await page.getByTestId('payments-method').selectOption('CASH');
-    await page.getByTestId('payments-reconciled').selectOption('false');
+    await chooseOption(page.getByTestId('payments-method'), 'CASH');
+    await chooseOption(page.getByTestId('payments-reconciled'), 'false');
     const row = rowWith(page, 'payments-table', booking.reference);
     await expect(row).toHaveCount(1);
     await row.getByTestId('payment-reconcile').click();

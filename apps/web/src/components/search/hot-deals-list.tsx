@@ -1,12 +1,11 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useId, useMemo, useOptimistic, useState, useTransition } from 'react';
+import { useCallback, useMemo, useOptimistic, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { fieldBox, labelClass } from '@/components/ui/field';
+import { DatePicker, LocationAutocomplete, type PickedLocation } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
-import { LocationAutocomplete, type PickedLocation } from '@/components/ui/location-autocomplete';
 import { Alert, EmptyState, Pagination, Skeleton } from '@/components/ui/misc';
 import { api, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -27,7 +26,6 @@ const SORT_KEYS = ['price_asc', 'price_desc', 'year_desc', 'year_asc'];
 export function HotDealsList() {
   const router = useRouter();
   const params = useSearchParams();
-  const dateId = useId();
   const hydrated = useHydrated();
   const minute = useMinute();
   const [drawer, setDrawer] = useState(false);
@@ -147,12 +145,7 @@ export function HotDealsList() {
           excludeId={f.from || undefined}
           testId="deal-to"
         />
-        <div>
-          <label htmlFor={dateId} className={labelClass}>
-            Pickup date
-          </label>
-          <input id={dateId} type="date" value={f.date} min={today} onChange={(e) => setFilters({ date: e.target.value })} className={fieldBox} data-testid="deal-date" />
-        </div>
+        <DatePicker label="Pickup date" value={f.date} min={today} onChange={(date) => setFilters({ date })} data-testid="deal-date" />
         <Button variant="outline" disabled={!hasFilters && !f.sort} onClick={() => router.replace('/hot-deals', { scroll: false })} data-testid="deal-clear">
           Clear
         </Button>

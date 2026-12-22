@@ -7,7 +7,7 @@ import { Require, useAdmin } from '@/components/admin/session';
 import type { AdminVehicleType } from '@/components/admin/types';
 import { integer, length, money, rupeesText, toPaisa } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { MoneyField, NumberField, TextField } from '@/components/ui/controls';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
@@ -45,11 +45,11 @@ function TypeDialog({ type, onSaved, onClose }: { type: AdminVehicleType | null;
   return (
     <FormDialog title={type ? `Edit ${type.name}` : 'Add a vehicle category'} submitLabel={type ? 'Save changes' : 'Add category'} onSubmit={submit} onClose={onClose} testId="vehicle-type">
       <Grid>
-        <Input label="Name" {...f.text('name')} required maxLength={60} data-testid="vehicle-type-name" />
-        <Input label="Daily rate with driver (Rs.)" {...f.text('daily')} required inputMode="decimal" disabled={!pricing} hint={pricing ? undefined : 'Only roles with pricing rights can change rates.'} data-testid="vehicle-type-daily" />
-        <Input label="Fewest seats" {...f.text('seatMin')} required inputMode="numeric" hint="1 to 80" data-testid="vehicle-type-seat-min" />
-        <Input label="Most seats" {...f.text('seatMax')} required inputMode="numeric" hint="1 to 80" data-testid="vehicle-type-seat-max" />
-        <Input label="Sort order" {...f.text('sortOrder')} inputMode="numeric" hint="0 to 1000; lower comes first" data-testid="vehicle-type-sort" />
+        <TextField label="Name" {...f.text('name')} required maxLength={60} data-testid="vehicle-type-name" />
+        <MoneyField label="Daily rate with driver" {...f.text('daily')} required disabled={!pricing} hint={pricing ? undefined : 'Only roles with pricing rights can change rates.'} data-testid="vehicle-type-daily" />
+        <NumberField label="Fewest seats" {...f.text('seatMin')} required hint="1 to 80" data-testid="vehicle-type-seat-min" />
+        <NumberField label="Most seats" {...f.text('seatMax')} required hint="1 to 80" data-testid="vehicle-type-seat-max" />
+        <NumberField label="Sort order" {...f.text('sortOrder')} hint="0 to 1000; lower comes first" data-testid="vehicle-type-sort" />
       </Grid>
     </FormDialog>
   );

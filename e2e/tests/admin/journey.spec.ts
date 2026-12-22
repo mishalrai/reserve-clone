@@ -6,16 +6,12 @@ import { WEB_MODE } from '../../support/env';
 import { expect, test } from '../../support/fixtures';
 import { createStaff, openAdminAs, signInStaffUi } from '../../support/staff';
 import { HOUR, fromKtm, ktmTime } from '../../support/time';
-import { rupees } from '../../support/ui';
+import { chooseOption, chosenLabel, rupees } from '../../support/ui';
 
 const card = (page: Page, vehicle: string) => page.getByTestId('vehicle-card').filter({ has: page.getByRole('heading', { name: vehicle, exact: true }) });
 
 /** Chooses the option whose text matches, once the list has loaded. */
-async function selectByText(select: Locator, text: string | RegExp): Promise<void> {
-  const option = select.locator('option').filter({ hasText: text }).first();
-  await expect(option).toBeAttached();
-  await select.selectOption((await option.getAttribute('value'))!);
-}
+const selectByText = (select: Locator, text: string | RegExp): Promise<void> => chooseOption(select, { text });
 
 async function text(download: Download): Promise<string> {
   const chunks: Buffer[] = [];
@@ -63,14 +59,14 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
 
     await form.getByTestId('vehicle-name').fill(name);
     await form.getByTestId('vehicle-plate').fill(plate);
-    await form.getByTestId('vehicle-supplier').selectOption({ label: SUPPLIER });
+    await chooseOption(form.getByTestId('vehicle-supplier'), { label: SUPPLIER });
     await selectByText(form.getByTestId('vehicle-type'), /^Car\/SUV/);
-    await form.getByTestId('vehicle-engine').selectOption('DIESEL');
-    await form.getByTestId('vehicle-gear').selectOption('AUTOMATIC');
+    await chooseOption(form.getByTestId('vehicle-engine'), 'DIESEL');
+    await chooseOption(form.getByTestId('vehicle-gear'), 'AUTOMATIC');
     await form.getByTestId('vehicle-seats').fill('4');
     await form.getByTestId('vehicle-year').fill('2024');
     await form.getByTestId('vehicle-color').fill('Pearl white');
-    await form.getByTestId('vehicle-city').selectOption({ label: FLEET_CITY });
+    await chooseOption(form.getByTestId('vehicle-city'), { label: FLEET_CITY });
     await expect(form.getByTestId('vehicle-with-driver')).toBeChecked();
     await form.getByTestId('vehicle-self-drive').check();
     await form.getByTestId('vehicle-self-drive-rate').fill('7250.50');
@@ -89,8 +85,8 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     const saved = detail.getByTestId('vehicle-form');
     await expect(saved.getByTestId('vehicle-name')).toHaveValue(name);
     await expect(saved.getByTestId('vehicle-plate')).toHaveValue(plate);
-    await expect(saved.getByTestId('vehicle-engine')).toHaveValue('DIESEL');
-    await expect(saved.getByTestId('vehicle-gear')).toHaveValue('AUTOMATIC');
+    await expect(saved.getByTestId('vehicle-engine')).toHaveAttribute('data-value', 'DIESEL');
+    await expect(saved.getByTestId('vehicle-gear')).toHaveAttribute('data-value', 'AUTOMATIC');
     await expect(saved.getByTestId('vehicle-seats')).toHaveValue('4');
     await expect(saved.getByTestId('vehicle-year')).toHaveValue('2024');
     await expect(saved.getByTestId('vehicle-color')).toHaveValue('Pearl white');
@@ -98,8 +94,8 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     await expect(saved.getByTestId('vehicle-self-drive-rate')).toHaveValue('7250.50');
     await expect(saved.getByTestId('vehicle-discount')).toHaveValue('10');
     await expect(saved.getByTestId('vehicle-features')).toHaveValue('Air conditioning, Bluetooth, Roof rack');
-    await expect(saved.getByTestId('vehicle-supplier').locator('option:checked')).toHaveText(SUPPLIER);
-    await expect(saved.getByTestId('vehicle-city').locator('option:checked')).toHaveText(FLEET_CITY);
+    await expect(chosenLabel(saved.getByTestId('vehicle-supplier'))).toHaveText(SUPPLIER);
+    await expect(chosenLabel(saved.getByTestId('vehicle-city'))).toHaveText(FLEET_CITY);
   });
 
   await test.step('upload a photo', async () => {
@@ -226,11 +222,11 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     await expect(row).toContainText(plate);
     await expect(row).toContainText(rupees(PRICE));
     // The status filter agrees.
-    await page.getByTestId('bookings-status').selectOption('PENDING_CONFIRMATION');
+    await chooseOption(page.getByTestId('bookings-status'), 'PENDING_CONFIRMATION');
     await expect(rowWith(page, 'bookings-table', booking.reference)).toHaveCount(1);
-    await page.getByTestId('bookings-status').selectOption('CONFIRMED');
+    await chooseOption(page.getByTestId('bookings-status'), 'CONFIRMED');
     await expect(page.getByTestId('bookings-table-empty')).toBeVisible();
-    await page.getByTestId('bookings-status').selectOption('PENDING_CONFIRMATION');
+    await chooseOption(page.getByTestId('bookings-status'), 'PENDING_CONFIRMATION');
     await rowWith(page, 'bookings-table', booking.reference).getByTestId('booking-link').click();
     await expect(page).toHaveURL(new RegExp(`/admin/bookings/${booking.id}$`));
   });
@@ -260,7 +256,8 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     await page.getByTestId('driver-create').click();
     const dialog = page.getByTestId('driver-dialog');
     await dialog.getByTestId('driver-name').fill(driverName);
-    await dialog.getByTestId('driver-phone').fill('98000');
+    // The field supplies the country code (+977), so a number that is still too short with it.
+    await dialog.getByTestId('driver-phone').fill('980');
     await dialog.getByTestId('driver-licence').fill(`E2E-${plate.slice(4)}-DL`);
     await dialog.getByTestId('driver-submit').click();
     await expect(dialog.getByText('Use international format, e.g. +9779800000000')).toBeVisible();
@@ -338,8 +335,8 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
 
   await test.step('the payment is listed; the person who recorded it cannot reconcile it', async () => {
     await page.goto('/admin/finance/payments');
-    await page.getByTestId('payments-method').selectOption('CASH');
-    await page.getByTestId('payments-reconciled').selectOption('false');
+    await chooseOption(page.getByTestId('payments-method'), 'CASH');
+    await chooseOption(page.getByTestId('payments-reconciled'), 'false');
     const row = rowWith(page, 'payments-table', booking.reference);
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Cash');
@@ -360,8 +357,8 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     const financeContext = await browser.newContext();
     const desk = await financeContext.newPage();
     await openAdminAs(desk, finance, '/admin/finance/payments');
-    await desk.getByTestId('payments-method').selectOption('CASH');
-    await desk.getByTestId('payments-reconciled').selectOption('false');
+    await chooseOption(desk.getByTestId('payments-method'), 'CASH');
+    await chooseOption(desk.getByTestId('payments-reconciled'), 'false');
     const row = rowWith(desk, 'payments-table', booking.reference);
     await expect(row).toHaveCount(1);
     await row.getByTestId('payment-reconcile').click();
@@ -372,7 +369,7 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     await expect(toast(desk)).toHaveText(/Payment reconciled\./);
     // It leaves the "not reconciled" list and shows as reconciled.
     await expect(rowWith(desk, 'payments-table', booking.reference)).toHaveCount(0);
-    await desk.getByTestId('payments-reconciled').selectOption('true');
+    await chooseOption(desk.getByTestId('payments-reconciled'), 'true');
     const done = rowWith(desk, 'payments-table', booking.reference);
     await expect(done).toHaveCount(1);
     await expect(done.getByTestId('payment-reconcile')).toHaveCount(0);

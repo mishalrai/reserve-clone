@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Actions, ConfirmDialog, ErrorBox, FilterSelect, FormDialog, PagedTable, PageHeader, RowAction, SearchBox, Toolbar, useFields, usePaged } from '@/components/admin/kit';
+import { Actions, ConfirmDialog, ErrorBox, FormDialog, PagedTable, PageHeader, RowAction, SearchBox, Toolbar, useFields, usePaged, FILTER, withAll } from '@/components/admin/kit';
 import { ActiveBadge } from '@/components/admin/parts';
 import { Require } from '@/components/admin/session';
 import { length, pattern } from '@/components/admin/util';
 import { Button } from '@/components/ui/button';
-import { Checkbox, Input, Textarea } from '@/components/ui/field';
+import { Checkbox, Select, TextArea, TextField } from '@/components/ui/controls';
 import { PageLoading } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
@@ -46,8 +46,8 @@ function PageForm({ page, onSaved, onClose }: { page: FullPage | null; onSaved: 
   };
   return (
     <FormDialog title={page ? `Edit “${page.title}”` : 'Add a page'} submitLabel={page ? 'Save changes' : 'Create page'} onSubmit={submit} onClose={onClose} size="lg" testId="content-page">
-      <Input label="Web address" {...f.text('slug')} required disabled={!!page} maxLength={60} hint={page ? 'The address cannot change.' : 'Lower-case letters, digits and dashes, e.g. terms'} data-testid="content-page-slug" />
-      <Input label="Title" {...f.text('title')} required maxLength={150} data-testid="content-page-title" />
+      <TextField label="Web address" {...f.text('slug')} required disabled={!!page} maxLength={60} hint={page ? 'The address cannot change.' : 'Lower-case letters, digits and dashes, e.g. terms'} data-testid="content-page-slug" />
+      <TextField label="Title" {...f.text('title')} required maxLength={150} data-testid="content-page-title" />
       <div className="flex gap-2" role="group" aria-label="Editor view">
         <Button size="sm" variant={preview ? 'outline' : 'tint'} aria-pressed={!preview} onClick={() => setPreview(false)} data-testid="content-page-write">
           Write
@@ -61,7 +61,7 @@ function PageForm({ page, onSaved, onClose }: { page: FullPage | null; onSaved: 
           {f.v.bodyMd.trim() ? <Markdown source={f.v.bodyMd} /> : <p className="text-sm text-secondary">Nothing to preview yet.</p>}
         </div>
       ) : (
-        <Textarea label="Body (Markdown)" {...f.text('bodyMd')} className="min-h-64 font-mono" maxLength={MAX_BODY} hint="Headings (#), lists (-), **bold**, *italic* and [links](https://example.test) are supported. HTML is shown as text." data-testid="content-page-body" />
+        <TextArea label="Body (Markdown)" {...f.text('bodyMd')} className="min-h-64 font-mono" maxLength={MAX_BODY} hint="Headings (#), lists (-), **bold**, *italic* and [links](https://example.test) are supported. HTML is shown as text." data-testid="content-page-body" />
       )}
       <Checkbox label="Published (visible on the site)" {...f.check('published')} data-testid="content-page-published" />
     </FormDialog>
@@ -108,7 +108,7 @@ function Pages() {
       </PageHeader>
       <Toolbar>
         <SearchBox label="Search" placeholder="Title or web address" onSearch={setSearch} testId="content-pages-search" />
-        <FilterSelect label="Status" value={published} onChange={setPublished} options={[{ value: 'true', label: 'Published' }, { value: 'false', label: 'Draft' }]} testId="content-pages-published" />
+        <Select label="Status" value={published} onChange={setPublished} options={withAll([{ value: 'true', label: 'Published' }, { value: 'false', label: 'Draft' }])} wrapClassName={FILTER} data-testid="content-pages-published" />
       </Toolbar>
       <PagedTable<PageRow>
         query={query}

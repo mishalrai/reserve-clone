@@ -4,6 +4,7 @@ import { uniqueEmail } from '../../support/api';
 import { auditActions, inviteLinks, lastInviteLink, userByEmail } from '../../support/db';
 import { expect, test } from '../../support/fixtures';
 import { createStaff, expectAdminReady, mfaCode, openAdminAs, submitStaffPassword } from '../../support/staff';
+import { chooseOption } from '../../support/ui';
 
 const GOOD_PASSWORD = 'harbour-lantern-58-quartz';
 
@@ -37,7 +38,7 @@ test('a new member of staff is invited, re-invited, sets a password, enrols a se
     await dialog.getByTestId('staff-submit').click();
     await expect(dialog.getByText('Enter a valid email address')).toBeVisible();
     await dialog.getByTestId('staff-email').fill(email);
-    await dialog.getByTestId('staff-role').selectOption('SUPPORT_AGENT');
+    await chooseOption(dialog.getByTestId('staff-role'), 'SUPPORT_AGENT');
     await dialog.getByTestId('staff-submit').click();
     await expect(toast(page)).toHaveText(new RegExp(`Account created\\. An invitation has been sent to ${email.replace(/[.+]/g, '\\$&')}\\.`));
 

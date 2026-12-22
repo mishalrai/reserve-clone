@@ -13,6 +13,8 @@ export const settingsSchema = z.object({
   lumpSumMaxDays: z.number().int().min(1).max(30).default(4),
   roundTripIncludedDays: z.number().int().min(1).max(7).default(2),
   cashConfirmationRequired: z.boolean().default(true),
+  /** Cash bookings not confirmed by staff within this many hours are released automatically. */
+  confirmationDeadlineHours: z.number().min(1).max(168).default(12),
   /** Bookings a customer may have open at once with nothing paid on them. */
   maxUnpaidBookings: z.number().int().min(1).max(50).default(3),
   /** Refund tiers for bookings paid in full, most generous first. */

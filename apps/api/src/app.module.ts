@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { BookingsModule } from './bookings/bookings.module';
@@ -32,6 +33,7 @@ import { UsersModule } from './users/users.module';
     BookingsModule,
     PaymentsModule,
     UsersModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [

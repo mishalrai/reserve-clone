@@ -1,67 +1,62 @@
 # Live Progress
 
-Last updated: 2026-12-22. Counts come from IMPLEMENTATION_BACKLOG.md and are not rounded up.
+Updated 2026-12-22 (end of session 1). Counts are from IMPLEMENTATION_BACKLOG.md; a
+requirement is "Verified" only when its automated tests ran and passed.
 
-## Requirements
+## Phase
 
-| | Count |
-|---|---|
-| Total | 79 |
-| Verified | 5 (all are reference-investigation items, REF-01 to REF-05) |
-| Implemented, not yet verified | 0 |
-| In progress | 0 |
-| Blocked | 1 (OPS-05 staging deployment) |
-| Not started | 73 |
+Phase 3/4 in progress: API. Web app, admin API, admin UI, E2E, CI and deployment not started.
 
-Product requirements verified: **0 of 74**.
+## What exists and is tested (API only)
 
-## Current phase
+| Area | State | Evidence |
+|---|---|---|
+| Reference investigation | Done for observable parts | `docs/reference-analysis/` |
+| Database schema, migrations, constraints | Implemented, tested | exclusion-constraint test in `bookings.int-spec` |
+| Auth: register, verify, password, emailed/SMS code, Google (stubbed verifier in tests), sessions, staff TOTP | Implemented, tested | `auth.int-spec` (51 tests) |
+| Job queue, notifications (in-app + email/SMS log driver) | Implemented, tested | `jobs.int-spec`, parts of `auth.int-spec` |
+| Catalogue reads, search with availability and pricing | Implemented, tested | `bookings.int-spec` › search |
+| Holds, expiry, checkout, promo codes, customer cancellation, hot deals | Implemented, tested | `bookings.int-spec` |
+| Payments: ConnectIPS client, simulator, verification, late/duplicate handling | Implemented, tested against the simulator only | `connectips.spec`, `payments.int-spec` |
 
-Phase 2 (architecture and documentation) complete. Phase 3 (implementation) starting with
-the API foundation.
+Last full run: **51 unit, 124 integration, all passing**; lint and type-check clean.
 
-## Tests
+## Not started
 
-- Runs so far: none.
-- Failing tests: none, because none exist.
+- API: profile/phone verification endpoints, document upload and storage, content pages,
+  newsletter, every admin endpoint (vehicles, suppliers, drivers, bookings, cash payments,
+  refunds, promotions, catalogue management, users, reports, audit viewer, settings), seed data.
+- Web app (customer site and admin dashboard) — nothing exists.
+- Playwright E2E, responsive and accessibility checks, load tests.
+- Dockerfiles, CI pipeline, backup/restore scripts, staging deployment.
 
-## Security
+## Failed tests
 
-- Open findings: none recorded.
-- Reviews carried out: none. The threat model and checklist are design documents; every
-  checklist row is unticked.
+None in the last run.
 
-## Performance
+## Open security findings
 
-- Targets: not yet set. Measurements: none.
+- SF-15 (Medium, part open): bookings left in PENDING_CONFIRMATION have no staff deadline or
+  auto-release. Needs the admin booking endpoints.
+- SF-11 (Low, accepted): the daily cap on wrong one-time-code guesses can be used to pause
+  code sign-in for a known address for a day; the emailed reset link stays available.
+- 14 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
+- Not yet reviewed: search/catalogue, payments.
 
-## Blocked
+## Blocked (needs the owner)
 
-| Item | Blocked on |
-|---|---|
-| OPS-05 staging deployment | Staging host, domain, approval |
-| PAY-03 sandbox verification (implementation is not blocked) | ConnectIPS UAT credentials |
-| AUTH-05 live Google check (implementation is not blocked) | Google OAuth client id |
-| CUS-02 live email/SMS delivery (implementation is not blocked) | SMTP and SMS credentials |
+ConnectIPS UAT credentials, Google OAuth client id, SMTP, SMS provider, object storage,
+staging host. See RELEASE_CHECKLIST.md.
 
 ## Next tasks, in order
 
-1. API foundation: configuration validation, Prisma schema for the narrowed scope, first
-   migration with the exclusion constraint, error filter, logging, health.
-2. Auth: register, verify, login, refresh rotation, logout, reset, OTP, Google, TOTP; RBAC
-   guard; audit log; job worker. Unit and integration tests alongside.
-3. Catalogue, search and pricing, with seed data.
-4. Booking engine: holds, confirmation, state machine, cancellation; concurrency tests.
-5. Payments: cash, ConnectIPS client, simulator, refunds.
-6. Admin API.
-7. Customer web app, then admin web app.
-8. End-to-end, responsive, accessibility, load tests.
-9. Security review; CI; containers; staging artefacts.
-
-## Log
-
-| Date | Entry |
-|---|---|
-| 2026-12-22 | Reference investigated in a browser; nothing submitted on it. |
-| 2026-12-22 | First documentation set written; workspace and API dependencies installed; draft schema written. |
-| 2026-12-22 | Owner supplied a refined brief. Scope narrowed (TD-10); documentation restructured (TD-11). |
+1. API: users module (profile, phone verification, licence/ID upload) and storage driver.
+2. API: admin module — vehicles, suppliers, drivers, availability blocks, catalogue and
+   pricing, bookings (approve/reject/assign/start/complete/no-show/cancel, with a deadline
+   for pending confirmations), cash payments, refunds, promotions, users (revoke sessions on
+   role change), reports with CSV export, audit viewer, settings. Authorisation matrix tests.
+3. API: content pages, FAQ, newsletter; seed script with synthetic data; OpenAPI check.
+4. Web: Next.js app — design tokens, home/search widget, results, vehicle info, hot deals,
+   auth dialogs, checkout with countdown, payment return, account pages; then admin UI.
+5. Playwright journeys (customer, admin), responsive and accessibility checks.
+6. Load tests, Dockerfiles, CI, backup/restore, deployment guide; update all status docs.

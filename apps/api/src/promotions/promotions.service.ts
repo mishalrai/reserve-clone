@@ -20,9 +20,9 @@ export class PromotionsService {
   }
 
   /** Checks a code for a customer and booking without using it. */
-  async validate(code: string, userId: string, service: ServiceType, amountPaisa: number): Promise<PromoCode> {
-    const promo = await this.prisma.promoCode.findUnique({ where: { code: code.trim().toUpperCase() } });
-    const used = promo ? await this.prisma.promoRedemption.count({ where: { promoCodeId: promo.id, userId } }) : 0;
+  async validate(code: string, userId: string, service: ServiceType, amountPaisa: number, tx: Tx | PrismaService = this.prisma): Promise<PromoCode> {
+    const promo = await tx.promoCode.findUnique({ where: { code: code.trim().toUpperCase() } });
+    const used = promo ? await tx.promoRedemption.count({ where: { promoCodeId: promo.id, userId } }) : 0;
     return this.check(promo, service, amountPaisa, used);
   }
 

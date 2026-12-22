@@ -334,6 +334,46 @@ describe('search and bookings', () => {
     });
   });
 
+  describe('regressions from security review', () => {
+    it('a promo code cannot be applied to, or removed from, a booking that is already confirmed', async () => {
+      await t.prisma.promoCode.create({ data: { code: 'HALF', description: '50% off', type: 'PERCENT', value: 50, startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86_400_000) } });
+      const h = await hold(u, oneWay({ vehicleId: c.car1.id })).expect(201);
+      // Fire the promo and the confirmation together, many times over.
+      const results = await Promise.all([
+        t.http.post(`/api/v1/bookings/${h.body.id}/confirm`).set(u.auth).send({ ...contact, paymentMethod: 'CASH' }),
+        ...Array.from({ length: 6 }, () => t.http.post(`/api/v1/bookings/${h.body.id}/promo`).set(u.auth).send({ code: 'HALF' })),
+      ]);
+      expect(results[0].status).toBe(200);
+      const b = await t.prisma.booking.findUniqueOrThrow({ where: { id: h.body.id } });
+      const redeemed = await t.prisma.promoRedemption.count({ where: { bookingId: b.id } });
+      // Either the promo landed before confirmation and was properly redeemed, or it did not apply at all.
+      expect(b.totalPaisa).toBe(redeemed ? 450_000 : 900_000);
+      expect(b.promoDiscountPaisa).toBe(redeemed ? 450_000 : 0);
+      // Afterwards the price is frozen.
+      await t.http.post(`/api/v1/bookings/${h.body.id}/promo`).set(u.auth).send({ code: 'HALF' }).expect(409);
+      await t.http.delete(`/api/v1/bookings/${h.body.id}/promo`).set(u.auth).expect(409);
+      expect((await t.prisma.booking.findUniqueOrThrow({ where: { id: h.body.id } })).totalPaisa).toBe(b.totalPaisa);
+    });
+
+    it('caps how many unpaid bookings one customer can keep open', async () => {
+      // Three more bookable cars so availability is not what stops the fourth booking.
+      const cars = [c.car1, c.car2];
+      for (let i = 0; i < 3; i++) {
+        cars.push(await t.prisma.vehicle.create({ data: { supplierId: c.supplier.id, vehicleTypeId: c.suv.id, name: `Extra ${i}`, plateNumber: `BA 2 PA 200${i}`, engine: 'PETROL', gear: 'MANUAL', seats: 4, year: 2022, baseCityId: c.ktm.id, status: 'ACTIVE' } }));
+      }
+      for (let i = 0; i < 3; i++) {
+        const h = await hold(u, oneWay({ vehicleId: cars[i].id })).expect(201);
+        await t.http.post(`/api/v1/bookings/${h.body.id}/confirm`).set(u.auth).send({ ...contact, paymentMethod: 'CASH' }).expect(200);
+      }
+      const res = await hold(u, oneWay({ vehicleId: cars[3].id })).expect(409);
+      expect(res.body.code).toBe('TOO_MANY_UNPAID');
+      // Paying for one (or cancelling one) frees a slot.
+      const first = await t.prisma.booking.findFirstOrThrow({ where: { userId: u.id } });
+      await t.prisma.booking.update({ where: { id: first.id }, data: { paidPaisa: 900_000 } });
+      await hold(u, oneWay({ vehicleId: cars[3].id })).expect(201);
+    });
+  });
+
   describe('history and cancellation', () => {
     it('lists own bookings only, hiding cancelled ones unless asked', async () => {
       const other = await signUpCustomer(t);

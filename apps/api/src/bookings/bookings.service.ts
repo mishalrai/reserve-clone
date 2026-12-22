@@ -88,6 +88,14 @@ export class BookingsService implements OnModuleInit {
 
         const active = await tx.booking.count({ where: { userId: user.id, status: 'HELD', holdExpiresAt: { gt: now } } });
         if (active >= MAX_ACTIVE_HOLDS) throw conflict('TOO_MANY_HOLDS', 'Finish or cancel your open reservations first');
+        // Bookings that keep a vehicle without any money paid (cash, or awaiting payment) are capped
+        // per customer, so one account cannot take the fleet off the market for free.
+        const unpaid = await tx.booking.count({
+          where: { userId: user.id, paidPaisa: 0, status: { in: ['PENDING_PAYMENT', 'PENDING_CONFIRMATION', 'CONFIRMED'] }, endAt: { gt: now } },
+        });
+        if (unpaid >= plan.settings.maxUnpaidBookings) {
+          throw conflict('TOO_MANY_UNPAID', 'You have several bookings awaiting payment. Complete or cancel one before booking another.');
+        }
 
         await this.releaseExpired(tx, { vehicleId });
 
@@ -234,20 +242,25 @@ export class BookingsService implements OnModuleInit {
 
   // ───────────── promo ─────────────
 
-  /** Shows the customer what a code would take off. Nothing is used up until the booking is confirmed. */
+  /**
+   * Shows the customer what a code would take off. Nothing is used up until the booking is confirmed.
+   * Runs under the same row lock as confirmation, so it can never alter a booking that has
+   * already been confirmed in a parallel request.
+   */
   async applyPromo(user: AuthUser, id: string, code: string | null): Promise<FullBooking> {
-    const booking = await this.getOwn(user, id);
-    this.assertOpenHold(booking);
-    const before = booking.transportPaisa - booking.discountPaisa + booking.pickupDropPaisa;
-    if (code === null) {
-      await this.prisma.booking.update({ where: { id }, data: { promoCodeId: null, promoDiscountPaisa: 0, totalPaisa: before } });
-      return this.load(id);
-    }
-    const promo = await this.promotions.validate(code, user.id, booking.serviceType, before);
-    const discount = promoDiscount(before, promo);
-    await this.prisma.booking.update({
-      where: { id },
-      data: { promoCodeId: promo.id, promoDiscountPaisa: discount, totalPaisa: before - discount },
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Booking" WHERE "id" = ${id} AND "userId" = ${user.id} FOR UPDATE`;
+      if (!locked.length) throw new NotFoundException('Booking not found');
+      const booking = await tx.booking.findUniqueOrThrow({ where: { id } });
+      this.assertOpenHold(booking);
+      const before = booking.transportPaisa - booking.discountPaisa + booking.pickupDropPaisa;
+      if (code === null) {
+        await tx.booking.update({ where: { id }, data: { promoCodeId: null, promoDiscountPaisa: 0, totalPaisa: before } });
+        return;
+      }
+      const promo = await this.promotions.validate(code, user.id, booking.serviceType, before, tx);
+      const discount = promoDiscount(before, promo);
+      await tx.booking.update({ where: { id }, data: { promoCodeId: promo.id, promoDiscountPaisa: discount, totalPaisa: before - discount } });
     });
     return this.load(id);
   }

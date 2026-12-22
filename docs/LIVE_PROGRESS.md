@@ -17,14 +17,14 @@ Phase 3/4 in progress: API. Web app, admin API, admin UI, E2E, CI and deployment
 | Job queue, notifications (in-app + email/SMS log driver) | Implemented, tested | `jobs.int-spec`, parts of `auth.int-spec` |
 | Catalogue reads, search with availability and pricing | Implemented, tested | `bookings.int-spec` › search |
 | Holds, expiry, checkout, promo codes, customer cancellation, hot deals | Implemented, tested | `bookings.int-spec` |
+| Profile, phone verification, identity documents (private storage), account deletion | Implemented, tested | `users.int-spec` |
 | Payments: ConnectIPS client, simulator, verification, late/duplicate handling | Implemented, tested against the simulator only | `connectips.spec`, `payments.int-spec` |
 
-Last full run: **51 unit, 124 integration, all passing**; lint and type-check clean.
+Last full run: **51 unit, 141 integration, all passing**; lint and type-check clean.
 
 ## Not started
 
-- API: profile/phone verification endpoints, document upload and storage, content pages,
-  newsletter, every admin endpoint (vehicles, suppliers, drivers, bookings, cash payments,
+- API: S3 storage driver (local disk only so far), content pages, newsletter, every admin endpoint (vehicles, suppliers, drivers, bookings, cash payments,
   refunds, promotions, catalogue management, users, reports, audit viewer, settings), seed data.
 - Web app (customer site and admin dashboard) — nothing exists.
 - Playwright E2E, responsive and accessibility checks, load tests.
@@ -40,8 +40,8 @@ None in the last run.
   auto-release. Needs the admin booking endpoints.
 - SF-11 (Low, accepted): the daily cap on wrong one-time-code guesses can be used to pause
   code sign-in for a known address for a day; the emailed reset link stays available.
-- 14 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
-- Not yet reviewed: search/catalogue, payments.
+- 18 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
+- Not yet reviewed: search/catalogue, users/storage.
 
 ## Blocked (needs the owner)
 
@@ -50,13 +50,12 @@ staging host. See RELEASE_CHECKLIST.md.
 
 ## Next tasks, in order
 
-1. API: users module (profile, phone verification, licence/ID upload) and storage driver.
-2. API: admin module — vehicles, suppliers, drivers, availability blocks, catalogue and
+1. API: admin module — vehicles, suppliers, drivers, availability blocks, catalogue and
    pricing, bookings (approve/reject/assign/start/complete/no-show/cancel, with a deadline
    for pending confirmations), cash payments, refunds, promotions, users (revoke sessions on
    role change), reports with CSV export, audit viewer, settings. Authorisation matrix tests.
-3. API: content pages, FAQ, newsletter; seed script with synthetic data; OpenAPI check.
-4. Web: Next.js app — design tokens, home/search widget, results, vehicle info, hot deals,
+2. API: content pages, FAQ, newsletter; seed script with synthetic data; OpenAPI check.
+3. Web: Next.js app — design tokens, home/search widget, results, vehicle info, hot deals,
    auth dialogs, checkout with countdown, payment return, account pages; then admin UI.
-5. Playwright journeys (customer, admin), responsive and accessibility checks.
-6. Load tests, Dockerfiles, CI, backup/restore, deployment guide; update all status docs.
+4. Playwright journeys (customer, admin), responsive and accessibility checks.
+5. Load tests, Dockerfiles, CI, backup/restore, deployment guide; update all status docs.

@@ -14,6 +14,9 @@ import { PaymentSimulator } from './simulator.service';
 
 const conflict = (code: string, message: string) => new ConflictException({ statusCode: 409, code, message });
 
+/** Each attempt has to be re-checked with the bank for a while, so attempts per booking are bounded. */
+const MAX_ATTEMPTS_PER_BOOKING = 5;
+
 const TXN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newTxnId = (): string => 'T' + Array.from(randomBytes(17), (b) => TXN_ALPHABET[b % TXN_ALPHABET.length]).join('');
 
@@ -78,17 +81,22 @@ export class PaymentsService implements OnModuleInit {
 
       const key = `${user.id}:${idempotencyKey}`;
       const same = await tx.payment.findUnique({ where: { idempotencyKey: key } });
-      if (same) {
-        if (same.bookingId !== bookingId) throw conflict('IDEMPOTENCY_MISMATCH', 'This key was used for a different booking');
-        return same;
-      }
+      if (same && same.bookingId !== bookingId) throw conflict('IDEMPOTENCY_MISMATCH', 'This key was used for a different booking');
 
+      // The same checks apply to a repeated request: a signed form is only ever handed out for
+      // an attempt that is still open on a booking that is still waiting for payment.
       if (booking.status !== 'PENDING_PAYMENT' || booking.paymentMethod !== 'CONNECT_IPS') {
         throw conflict('NOT_PAYABLE', 'This booking is not waiting for an online payment');
       }
       if (!booking.holdExpiresAt || booking.holdExpiresAt <= new Date()) throw conflict('HOLD_EXPIRED', 'The payment window has closed. Please search again.');
       const amountPaisa = booking.duePaisa - booking.paidPaisa;
       if (amountPaisa <= 0) throw conflict('NOT_PAYABLE', 'Nothing is due on this booking');
+      if (same) {
+        if (same.status !== 'INITIATED') throw conflict('PAYMENT_CLOSED', 'This payment attempt is closed. Start a new one.');
+        return same;
+      }
+      const attempts = await tx.payment.count({ where: { bookingId } });
+      if (attempts >= MAX_ATTEMPTS_PER_BOOKING) throw conflict('TOO_MANY_ATTEMPTS', 'Too many payment attempts for this booking. Please contact support.');
 
       // Only one attempt is open at a time. An earlier one may still complete at the bank; it is
       // kept as cancelled and still checked later, and refunded if it turns out to have succeeded.
@@ -175,19 +183,23 @@ export class PaymentsService implements OnModuleInit {
         where: { id: paymentId },
         data: { status: 'SUCCEEDED', providerRef: result.providerRef, raw, verifiedAt: new Date(), failureReason: null },
       });
-      const outcome = await this.bookings.applyPayment(tx, payment.bookingId, payment.amountPaisa);
-      if (outcome === 'refund-due') {
+      const { creditedPaisa, surplusPaisa } = await this.bookings.applyPayment(tx, payment.bookingId, payment.amountPaisa);
+      if (surplusPaisa > 0) {
         await tx.refund.create({
           data: {
             bookingId: payment.bookingId,
             paymentId,
-            amountPaisa: payment.amountPaisa,
-            reason: 'Payment arrived after the booking had ended',
+            amountPaisa: surplusPaisa,
+            surplus: true,
+            reason: 'Payment received that was not owed (duplicate, or after the booking had closed)',
             requestedById: payment.userId,
           },
         });
       }
-      await this.audit.log({ action: 'payment.succeeded', targetType: 'Payment', targetId: paymentId, meta: { bookingId: payment.bookingId, amountPaisa: payment.amountPaisa, outcome } }, tx);
+      await this.audit.log(
+        { action: 'payment.succeeded', targetType: 'Payment', targetId: paymentId, meta: { bookingId: payment.bookingId, amountPaisa: payment.amountPaisa, creditedPaisa, surplusPaisa } },
+        tx,
+      );
       return updated;
     });
   }
@@ -199,29 +211,32 @@ export class PaymentsService implements OnModuleInit {
    */
   async reverifyOpen(): Promise<void> {
     const now = Date.now();
-    const open = await this.prisma.payment.findMany({
-      where: {
-        method: 'CONNECT_IPS',
-        OR: [
-          { status: 'INITIATED', createdAt: { lt: new Date(now - 60_000) } },
-          {
-            status: { in: ['CANCELLED', 'FAILED', 'EXPIRED'] },
-            createdAt: { gt: new Date(now - 2 * 3_600_000) },
-            updatedAt: { lt: new Date(now - 10 * 60_000) },
-          },
-        ],
-      },
+    // Open attempts first, with their own budget, so re-checks of old attempts can never crowd them out.
+    const initiated = await this.prisma.payment.findMany({
+      where: { method: 'CONNECT_IPS', status: 'INITIATED', createdAt: { lt: new Date(now - 60_000) } },
       take: 100,
       orderBy: { createdAt: 'asc' },
     });
-    for (const p of open) {
+    for (const p of initiated) {
       const settled = await this.settle(p.id);
       if (settled.status === 'INITIATED' && p.createdAt.getTime() < now - 30 * 60_000) {
         await this.prisma.payment.updateMany({ where: { id: p.id, status: 'INITIATED' }, data: { status: 'EXPIRED', failureReason: 'No confirmation from the bank' } });
-      } else if (settled.status !== 'SUCCEEDED' && settled.status !== 'INITIATED') {
-        // Mark as just checked so it is looked at again in ten minutes, not on every sweep.
-        await this.prisma.payment.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
       }
+    }
+    // Least recently checked first, so every attempt gets its turn.
+    const closed = await this.prisma.payment.findMany({
+      where: {
+        method: 'CONNECT_IPS',
+        status: { in: ['CANCELLED', 'FAILED', 'EXPIRED'] },
+        createdAt: { gt: new Date(now - 2 * 3_600_000) },
+        updatedAt: { lt: new Date(now - 10 * 60_000) },
+      },
+      take: 50,
+      orderBy: { updatedAt: 'asc' },
+    });
+    for (const p of closed) {
+      const settled = await this.settle(p.id);
+      if (settled.status !== 'SUCCEEDED') await this.prisma.payment.update({ where: { id: p.id }, data: { updatedAt: new Date() } });
     }
   }
 

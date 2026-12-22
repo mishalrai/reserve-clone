@@ -17,3 +17,4 @@ storage/
 *.pfx
 *.p12
 backups/
+storage-test/

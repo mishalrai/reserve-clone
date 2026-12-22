@@ -13,6 +13,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SearchModule } from './search/search.module';
 import { SettingsModule } from './settings/settings.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { SettingsModule } from './settings/settings.module';
     SearchModule,
     BookingsModule,
     PaymentsModule,
+    UsersModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -367,6 +367,14 @@ describe('search and bookings', () => {
       }
       const res = await hold(u, oneWay({ vehicleId: cars[3].id })).expect(409);
       expect(res.body.code).toBe('TOO_MANY_UNPAID');
+      // Holds count towards the cap as well: two unpaid bookings plus one hold is the limit.
+      const other = await signUpCustomer(t);
+      for (let i = 0; i < 2; i++) {
+        const h = await hold(other, oneWay({ vehicleId: cars[3 + i].id, pickupAt: ktmAt(8 + i).toISOString() })).expect(201);
+        await t.http.post(`/api/v1/bookings/${h.body.id}/confirm`).set(other.auth).send({ ...contact, paymentMethod: 'CASH' }).expect(200);
+      }
+      await hold(other, oneWay({ vehicleId: cars[3].id, pickupAt: ktmAt(12).toISOString() })).expect(201);
+      expect((await hold(other, oneWay({ vehicleId: cars[4].id, pickupAt: ktmAt(13).toISOString() })).expect(409)).body.code).toBe('TOO_MANY_UNPAID');
       // Paying for one (or cancelling one) frees a slot.
       const first = await t.prisma.booking.findFirstOrThrow({ where: { userId: u.id } });
       await t.prisma.booking.update({ where: { id: first.id }, data: { paidPaisa: 900_000 } });

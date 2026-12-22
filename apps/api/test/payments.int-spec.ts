@@ -222,8 +222,46 @@ describe('payments', () => {
     await t.http.post('/api/v1/simulator/decide').type('form').send({ txnId: res.body.txnId, outcome: 'SUCCESS' }).expect(303);
     expect((await verify(u, res.body.txnId).expect(200)).body.status).toBe('SUCCEEDED');
     const booking = await t.prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { refunds: true } });
-    expect(booking).toMatchObject({ status: 'CANCELLED', paidPaisa: 900_000 });
-    expect(booking.refunds).toEqual([expect.objectContaining({ amountPaisa: 900_000, status: 'REQUESTED' })]);
+    // Not owed, so not credited to the booking; queued to go back in full.
+    expect(booking).toMatchObject({ status: 'CANCELLED', paidPaisa: 0 });
+    expect(booking.refunds).toEqual([expect.objectContaining({ amountPaisa: 900_000, status: 'REQUESTED', surplus: true })]);
+  });
+
+  it('when two attempts both succeed, one pays the booking and the other is refunded in full', async () => {
+    const bookingId = await pendingBooking();
+    const first = await start(u, bookingId).expect(201);
+    await t.http.post('/api/v1/simulator/connectipswebgw/loginpage').type('form').send(first.body.redirect.fields).expect(200);
+    const second = await start(u, bookingId).expect(201); // supersedes the first, whose bank page is still open
+    await atGateway(second.body.redirect.fields, 'SUCCESS');
+    await t.http.post('/api/v1/simulator/decide').type('form').send({ txnId: first.body.txnId, outcome: 'SUCCESS' }).expect(303);
+    await verify(u, second.body.txnId).expect(200);
+    await verify(u, first.body.txnId).expect(200);
+
+    const booking = await t.prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { refunds: true, payments: true } });
+    expect(booking).toMatchObject({ status: 'CONFIRMED', paidPaisa: 900_000 });
+    expect(booking.payments.filter((p) => p.status === 'SUCCEEDED')).toHaveLength(2);
+    expect(booking.refunds).toEqual([expect.objectContaining({ amountPaisa: 900_000, surplus: true, status: 'REQUESTED' })]);
+
+    // Cancelling afterwards refunds 90% of what was credited, not of both payments.
+    const cancelled = await t.http.post(`/api/v1/bookings/${bookingId}/cancel`).set(u.auth).send({ reason: 'Plans changed' }).expect(200);
+    expect(cancelled.body.refunds.map((r: any) => r.amountPaisa).sort()).toEqual([810_000, 900_000]);
+  });
+
+  it('a repeated start request gets no new form once the attempt or the booking is closed', async () => {
+    const bookingId = await pendingBooking();
+    const k = key();
+    const first = await start(u, bookingId, k).expect(201);
+    await atGateway(first.body.redirect.fields, 'FAILED');
+    await verify(u, first.body.txnId).expect(200);
+    expect((await start(u, bookingId, k).expect(409)).body.code).toBe('PAYMENT_CLOSED');
+    await t.http.post(`/api/v1/bookings/${bookingId}/cancel`).set(u.auth).send({ reason: 'Changed my mind' }).expect(200);
+    expect((await start(u, bookingId, k).expect(409)).body.code).toBe('NOT_PAYABLE');
+  });
+
+  it('limits payment attempts per booking', async () => {
+    const bookingId = await pendingBooking();
+    for (let i = 0; i < 5; i++) await start(u, bookingId).expect(201);
+    expect((await start(u, bookingId).expect(409)).body.code).toBe('TOO_MANY_ATTEMPTS');
   });
 
   it('cancelling a paid booking raises the refund the policy allows', async () => {

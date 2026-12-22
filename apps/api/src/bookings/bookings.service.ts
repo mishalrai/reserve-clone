@@ -90,10 +90,12 @@ export class BookingsService implements OnModuleInit {
         if (active >= MAX_ACTIVE_HOLDS) throw conflict('TOO_MANY_HOLDS', 'Finish or cancel your open reservations first');
         // Bookings that keep a vehicle without any money paid (cash, or awaiting payment) are capped
         // per customer, so one account cannot take the fleet off the market for free.
+        // Open holds count too: every hold can turn into an unpaid booking, so the cap has to be
+        // respected before the hold is given, not after.
         const unpaid = await tx.booking.count({
           where: { userId: user.id, paidPaisa: 0, status: { in: ['PENDING_PAYMENT', 'PENDING_CONFIRMATION', 'CONFIRMED'] }, endAt: { gt: now } },
         });
-        if (unpaid >= plan.settings.maxUnpaidBookings) {
+        if (unpaid + active >= plan.settings.maxUnpaidBookings) {
           throw conflict('TOO_MANY_UNPAID', 'You have several bookings awaiting payment. Complete or cancel one before booking another.');
         }
 
@@ -497,40 +499,53 @@ export class BookingsService implements OnModuleInit {
   // ───────────── payment hooks ─────────────
 
   /**
-   * Records money received and moves the booking on. Called by the payments module inside its
+   * Applies an online payment to its booking. Called by the payments module inside its
    * transaction, with the booking row locked.
+   *
+   * Only money that is actually owed is credited: the amount still due on a booking that is
+   * waiting for payment. Anything else — a second successful attempt, or money arriving after
+   * the booking was confirmed, cancelled or expired — is surplus. Surplus never enters the
+   * booking's paid figure (so it cannot distort cancellation refunds) and must be returned in full.
    */
-  async applyPayment(tx: Tx, bookingId: string, amountPaisa: number, actorId?: string): Promise<'confirmed' | 'recorded' | 'refund-due'> {
+  async applyPayment(tx: Tx, bookingId: string, amountPaisa: number, actorId?: string): Promise<{ creditedPaisa: number; surplusPaisa: number }> {
     const booking = await tx.booking.findUniqueOrThrow({ where: { id: bookingId } });
-    await tx.booking.update({ where: { id: bookingId }, data: { paidPaisa: { increment: amountPaisa } } });
-    if (booking.status === 'PENDING_PAYMENT') {
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: {
-          status: 'CONFIRMED',
-          confirmedAt: new Date(),
-          holdExpiresAt: null,
-          events: { create: { fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED', actorId, note: 'Payment received' } },
-        },
-      });
+    const owed = booking.status === 'PENDING_PAYMENT' ? Math.max(0, booking.duePaisa - booking.paidPaisa) : 0;
+    const creditedPaisa = Math.min(amountPaisa, owed);
+    const surplusPaisa = amountPaisa - creditedPaisa;
+    if (creditedPaisa === 0) return { creditedPaisa, surplusPaisa };
+
+    const paidPaisa = booking.paidPaisa + creditedPaisa;
+    const settled = paidPaisa >= booking.duePaisa;
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: {
+        paidPaisa,
+        ...(settled
+          ? {
+              status: 'CONFIRMED',
+              confirmedAt: new Date(),
+              holdExpiresAt: null,
+              events: { create: { fromStatus: 'PENDING_PAYMENT', toStatus: 'CONFIRMED', actorId, note: 'Payment received' } },
+            }
+          : {}),
+      },
+    });
+    if (settled) {
       await tx.vehicleAllocation.update({ where: { bookingId }, data: { expiresAt: null } });
       await this.notifications.notifyUser(
         booking.userId,
         {
           type: 'booking',
           title: `Booking ${booking.reference} confirmed`,
-          body: `We received Rs. ${(amountPaisa / 100).toFixed(2)}. Your booking for ${formatKtm(booking.pickupAt)} is confirmed.`,
+          body: `We received Rs. ${(creditedPaisa / 100).toFixed(2)}. Your booking for ${formatKtm(booking.pickupAt)} is confirmed.`,
           data: { bookingId },
           email: true,
           sms: true,
         },
         tx,
       );
-      return 'confirmed';
     }
-    // Money arrived for a booking that is no longer going ahead: it must go back in full.
-    if (['CANCELLED', 'EXPIRED', 'REJECTED'].includes(booking.status)) return 'refund-due';
-    return 'recorded';
+    return { creditedPaisa, surplusPaisa };
   }
 
   assertOwnerOrThrow(booking: { userId: string }, user: AuthUser): void {

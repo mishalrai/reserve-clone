@@ -622,6 +622,8 @@ model Refund {
   payment       Payment?     @relation(fields: [paymentId], references: [id])
   amountPaisa   Int
   reason        String
+  /// Money that was never credited to the booking (a duplicate or late payment); returned in full.
+  surplus       Boolean      @default(false)
   status        RefundStatus @default(REQUESTED)
   requestedById String
   decidedById   String?

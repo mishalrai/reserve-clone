@@ -457,5 +457,20 @@ describe('search and bookings', () => {
       await t.http.post(`/api/v1/bookings/${h.body.id}/cancel`).set(u.auth).send({ reason: 'Plans changed' }).expect(200);
       expect((await t.http.get('/api/v1/hot-deals').expect(200)).body.items).toHaveLength(1);
     });
+
+    it('a deal withdrawn during checkout cannot be confirmed, and stays withdrawn', async () => {
+      const deal = await t.prisma.hotDeal.create({
+        data: { vehicleId: c.car2.id, fromLocationId: c.ktm.id, toLocationId: c.pkr.id, availableFrom: ktmAt(2, 6), availableUntil: ktmAt(2, 17), pricePaisa: 700_000 },
+      });
+      const body = { service: 'HOT_DEAL', vehicleId: c.car2.id, pickupLocationId: c.ktm.id, hotDealId: deal.id, pickupAt: ktmAt(2, 9).toISOString() };
+      const h = await hold(u, body).expect(201);
+      await t.prisma.hotDeal.update({ where: { id: deal.id }, data: { status: 'CANCELLED' } });
+      const res = await t.http.post(`/api/v1/bookings/${h.body.id}/confirm`).set(u.auth).send({ ...contact, paymentMethod: 'CASH' }).expect(409);
+      expect(res.body.code).toBe('UNAVAILABLE');
+      expect((await t.prisma.hotDeal.findUniqueOrThrow({ where: { id: deal.id } })).status).toBe('CANCELLED');
+      expect((await t.prisma.booking.findUniqueOrThrow({ where: { id: h.body.id } })).status).toBe('HELD');
+      const other = await signUpCustomer(t);
+      await hold(other, { ...body, pickupAt: ktmAt(2, 15).toISOString() }).expect(404);
+    });
   });
 });

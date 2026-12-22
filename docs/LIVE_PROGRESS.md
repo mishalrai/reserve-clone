@@ -19,9 +19,10 @@ Phase 3/4 in progress: API. Web app, admin API, admin UI, E2E, CI and deployment
 | Holds, expiry, checkout, promo codes, customer cancellation, hot deals | Implemented, tested | `bookings.int-spec` |
 | Profile, phone verification, identity documents (private storage), account deletion | Implemented, tested | `users.int-spec` |
 | Admin: suppliers, drivers, vehicles, photos, fares, availability blocks; booking approve/reject/cancel/driver/start/complete/no-show; cash; refunds; reconciliation; document review | Implemented, tested incl. a permission matrix over every route | `admin.int-spec` |
+| Admin part 2: catalogue, promotions, users and roles, audit viewer, settings, reports with CSV, dashboard; public content pages, FAQs, newsletter | Implemented, tested incl. a 58-route permission matrix | `manage-*.int-spec`, `content.int-spec` |
 | Payments: ConnectIPS client, simulator, verification, late/duplicate handling | Implemented, tested against the simulator only | `connectips.spec`, `payments.int-spec` |
 
-Last full run: **51 unit, 180 integration, all passing** (admin catalogue/users/reports work by a parallel agent not yet merged or counted); lint and type-check clean.
+Last full run: **51 unit, 669 integration, all passing**; lint and type-check clean.
 
 ## Not started
 
@@ -40,7 +41,8 @@ None in the last run.
 - SF-11 (Low, accepted): the daily cap on wrong one-time-code guesses can be used to pause
   code sign-in for a known address for a day; the emailed reset link stays available.
 - 29 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
-- Not yet reviewed: search/catalogue, storage, admin.
+- Not yet reviewed: search/catalogue, storage, admin part 2 (catalogue, users, reports, content).
+- Known gaps noted by the admin work, not yet addressed: the audit log is append-only by convention only (no database rule); settings are cached per process for 10 s; new staff are invited through the 30-minute password-reset link.
 
 ## Blocked (needs the owner)
 
@@ -50,7 +52,6 @@ staging host. See RELEASE_CHECKLIST.md.
 ## In progress (parallel agents, unmerged)
 
 - Customer web app (`apps/web`).
-- Admin API part 2: catalogue management, promotions, users and roles, audit viewer, settings, reports, dashboard, content, newsletter.
 - Infrastructure: seed data, Dockerfiles, CI workflow, backup/restore scripts, load scripts, deployment guide.
 
 ## Next tasks, in order

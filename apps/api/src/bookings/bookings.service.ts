@@ -107,6 +107,9 @@ export class BookingsService implements OnModuleInit {
         if (!price) throw new NotFoundException('Vehicle not available for this request');
 
         if (plan.hotDeal) {
+          // Re-read under the vehicle lock: the deal may have been withdrawn since the request was planned.
+          const deal = await tx.hotDeal.findUnique({ where: { id: plan.hotDeal.id }, select: { status: true } });
+          if (deal?.status !== 'ACTIVE') throw conflict('UNAVAILABLE', 'This deal is no longer available');
           const taken = await tx.booking.count({
             where: { hotDealId: plan.hotDeal.id, status: { in: ['HELD', 'PENDING_PAYMENT', 'PENDING_CONFIRMATION', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] } },
           });
@@ -345,7 +348,11 @@ export class BookingsService implements OnModuleInit {
         },
       });
       await tx.vehicleAllocation.update({ where: { bookingId: id }, data: { expiresAt: holdExpiresAt } });
-      if (booking.hotDealId) await tx.hotDeal.update({ where: { id: booking.hotDealId }, data: { status: 'BOOKED' } });
+      if (booking.hotDealId) {
+        // Only a deal that is still on offer can be booked; a withdrawn one must not come back as BOOKED.
+        const claimed = await tx.hotDeal.updateMany({ where: { id: booking.hotDealId, status: 'ACTIVE' }, data: { status: 'BOOKED' } });
+        if (claimed.count !== 1) throw conflict('UNAVAILABLE', 'This deal has been withdrawn');
+      }
       if (input.marketingOptIn) await tx.user.update({ where: { id: user.id }, data: { marketingOptIn: true } });
 
       if (to !== 'PENDING_PAYMENT') {

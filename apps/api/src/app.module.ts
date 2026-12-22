@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module';
+import { ManageModule } from './admin/manage.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { AuthGuard } from './common/auth.guard';
 import { AllExceptionsFilter } from './common/errors.filter';
+import { ContentModule } from './content/content.module';
 import { HealthController } from './health/health.controller';
 import { JobsModule } from './jobs/jobs.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -34,6 +36,8 @@ import { UsersModule } from './users/users.module';
     PaymentsModule,
     UsersModule,
     AdminModule,
+    ManageModule,
+    ContentModule,
   ],
   controllers: [HealthController],
   providers: [

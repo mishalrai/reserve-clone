@@ -71,12 +71,16 @@ export class AuthService {
         // Nobody has proved ownership yet, so the newest registrant's details replace the old ones.
         // Verification then requires this password (see verifyEmail), so an earlier registrant
         // cannot keep a password on an account someone else goes on to verify.
-        await this.prisma.user.update({
-          where: { id: existing.id },
-          data: { passwordHash: await hashPassword(input.password), fullName: input.fullName, marketingOptIn: !!input.marketingOptIn },
+        const passwordHash = await hashPassword(input.password);
+        // Conditional on still being unverified: if the owner verified in the meantime, nothing is touched.
+        const replaced = await this.prisma.user.updateMany({
+          where: { id: existing.id, emailVerifiedAt: null },
+          data: { passwordHash, fullName: input.fullName, marketingOptIn: !!input.marketingOptIn },
         });
-        await this.revokeAllSessions(existing.id);
-        await this.sendCode('EMAIL_VERIFY', existing.email, existing.id);
+        if (replaced.count === 1) {
+          await this.revokeAllSessions(existing.id);
+          await this.sendCode('EMAIL_VERIFY', existing.email, existing.id);
+        }
       } else {
         await this.notifications.send(
           'EMAIL',
@@ -101,6 +105,8 @@ export class AuthService {
   /**
    * The code proves control of the mailbox; the password proves this is the person who registered.
    * Requiring both means a password planted by someone else can never end up on a verified account.
+   * The code is checked first, so the password can only be tried by someone holding a valid code,
+   * and wrong passwords are not charged against the code.
    */
   async verifyEmail(email: string, code: string, password: string, client: ClientInfo): Promise<SessionTokens> {
     const invalid = () => new BadRequestException({ statusCode: 400, code: 'INVALID_CODE', message: 'The code is incorrect or has expired' });
@@ -109,13 +115,17 @@ export class AuthService {
       await burnPasswordCheck(password);
       throw invalid();
     }
-    if (!(await verifyPassword(pending.passwordHash, password))) {
-      await this.countCodeFailure('EMAIL_VERIFY', email);
-      throw invalid();
-    }
-    await this.consumeCode('EMAIL_VERIFY', email, code);
-    const user = await this.prisma.user.update({ where: { id: pending.id }, data: { emailVerifiedAt: new Date() } });
-    return this.startSession(user, client, 'email-verify');
+    const codeRow = await this.checkCode('EMAIL_VERIFY', email, code);
+    if (!(await verifyPassword(pending.passwordHash, password))) throw invalid();
+    await this.burnCode(codeRow.id);
+    // Only if the account is still unverified and still has the password that was just checked;
+    // a concurrent re-registration changes the hash and makes this a no-op.
+    const done = await this.prisma.user.updateMany({
+      where: { id: pending.id, emailVerifiedAt: null, passwordHash: pending.passwordHash },
+      data: { emailVerifiedAt: new Date() },
+    });
+    if (done.count !== 1) throw invalid();
+    return this.startSession({ ...pending, emailVerifiedAt: new Date() }, client, 'email-verify');
   }
 
   async resendVerification(email: string): Promise<void> {
@@ -131,13 +141,14 @@ export class AuthService {
       await burnPasswordCheck(password);
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
-      // Same answer as a wrong password: a distinct "locked" reply would reveal that the account exists.
+    const attempt = await this.reserveAttempt(user.id, 'password');
+    if (attempt === null) {
+      // Locked. Same answer as a wrong password: a distinct reply would reveal that the account exists.
       await burnPasswordCheck(password);
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
     if (!(await verifyPassword(user.passwordHash, password))) {
-      await this.recordFailure(user, client);
+      await this.afterFailure(user, attempt, 'password', client);
       throw new UnauthorizedException(GENERIC_LOGIN_ERROR);
     }
     if (!user.emailVerifiedAt) {
@@ -147,23 +158,45 @@ export class AuthService {
     return this.startSession(user, client, 'password');
   }
 
-  private async recordFailure(user: User, client: ClientInfo): Promise<void> {
-    // The increment happens in the database, so parallel wrong guesses are all counted.
-    const { failedLoginCount: count } = await this.prisma.user.update({
-      where: { id: user.id },
-      data: { failedLoginCount: { increment: 1 } },
-      select: { failedLoginCount: true },
-    });
-    if (count < LOCK_AFTER_FAILURES) return;
-    // 5 failures lock for 1 minute, doubling with each further failure up to 1 hour.
-    const lockedUntil = addMinutes(new Date(), Math.min(60, 2 ** (count - LOCK_AFTER_FAILURES)));
-    await this.prisma.user.update({ where: { id: user.id }, data: { lockedUntil } });
-    await this.audit.log({ action: 'auth.locked', targetType: 'User', targetId: user.id, ip: client.ip, meta: { failures: count } });
-    if (count === LOCK_AFTER_FAILURES) {
+  /**
+   * Counts an attempt before the secret is checked, in one statement, so any number of parallel
+   * guesses are each counted and the lock takes effect for the very next one. The attempt that
+   * reaches the threshold sets the lock itself; a correct secret then clears both.
+   * Returns the attempt number, or null when the account is locked.
+   * Lock length: 1 minute at 5 consecutive failures, doubling per further failure, up to 1 hour.
+   */
+  private async reserveAttempt(userId: string, kind: 'password' | 'mfa'): Promise<number | null> {
+    const rows =
+      kind === 'password'
+        ? await this.prisma.$queryRaw<{ n: number }[]>`
+            UPDATE "User" SET
+              "failedLoginCount" = "failedLoginCount" + 1,
+              "lockedUntil" = CASE WHEN "failedLoginCount" + 1 >= ${LOCK_AFTER_FAILURES}
+                THEN now() + make_interval(mins => LEAST(60, power(2, "failedLoginCount" + 1 - ${LOCK_AFTER_FAILURES})::int))
+                ELSE "lockedUntil" END
+            WHERE "id" = ${userId} AND ("lockedUntil" IS NULL OR "lockedUntil" <= now())
+            RETURNING "failedLoginCount" AS n`
+        : await this.prisma.$queryRaw<{ n: number }[]>`
+            UPDATE "User" SET
+              "mfaFailedCount" = "mfaFailedCount" + 1,
+              "mfaLockedUntil" = CASE WHEN "mfaFailedCount" + 1 >= ${LOCK_AFTER_FAILURES}
+                THEN now() + make_interval(mins => LEAST(60, power(2, "mfaFailedCount" + 1 - ${LOCK_AFTER_FAILURES})::int))
+                ELSE "mfaLockedUntil" END
+            WHERE "id" = ${userId} AND ("mfaLockedUntil" IS NULL OR "mfaLockedUntil" <= now())
+            RETURNING "mfaFailedCount" AS n`;
+    return rows.length ? Number(rows[0].n) : null;
+  }
+
+  private async afterFailure(user: User, attempt: number, kind: 'password' | 'mfa', client: ClientInfo): Promise<void> {
+    if (attempt < LOCK_AFTER_FAILURES) return;
+    await this.audit.log({ action: kind === 'password' ? 'auth.locked' : 'auth.mfa_locked', targetType: 'User', targetId: user.id, ip: client.ip, meta: { failures: attempt } });
+    if (attempt === LOCK_AFTER_FAILURES) {
       await this.notifications.send(
         'EMAIL',
         user.email,
-        'Sign-in to your account was paused for a short time after several wrong passwords. If this was not you, reset your password.',
+        kind === 'password'
+          ? 'Sign-in to your account was paused for a short time after several wrong passwords. If this was not you, reset your password.'
+          : 'Sign-in to your account was paused for a short time after several wrong authenticator codes. If this was not you, change your password now.',
         { subject: 'Sign-in temporarily paused' },
       );
     }
@@ -457,7 +490,10 @@ export class AuthService {
   async mfaVerify(auth: AuthUser, code: string, client: ClientInfo): Promise<void> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.id } });
     if (!user.mfaEnabledAt || !user.mfaSecretEnc) throw new BadRequestException('Second factor is not set up');
-    if (user.mfaLockedUntil && user.mfaLockedUntil > new Date()) {
+    // Counted separately from password failures and cleared only by a correct code, so signing
+    // in again with the password does not buy more guesses.
+    const attempt = await this.reserveAttempt(user.id, 'mfa');
+    if (attempt === null) {
       throw new HttpException({ statusCode: 429, code: 'LOCKED', message: 'Too many attempts. Try again later.' }, 429);
     }
     let ok = false;
@@ -483,20 +519,7 @@ export class AuthService {
       }
     }
     if (!ok) {
-      // Counted separately from password failures and cleared only by a correct code, so signing
-      // in again with the password does not buy more guesses.
-      const { mfaFailedCount: count } = await this.prisma.user.update({
-        where: { id: user.id },
-        data: { mfaFailedCount: { increment: 1 } },
-        select: { mfaFailedCount: true },
-      });
-      if (count >= LOCK_AFTER_FAILURES) {
-        await this.prisma.user.update({
-          where: { id: user.id },
-          data: { mfaLockedUntil: addMinutes(new Date(), Math.min(60, 2 ** (count - LOCK_AFTER_FAILURES))) },
-        });
-        await this.audit.log({ action: 'auth.mfa_locked', targetType: 'User', targetId: user.id, ip: client.ip, meta: { failures: count } });
-      }
+      await this.afterFailure(user, attempt, 'mfa', client);
       throw new UnauthorizedException('Incorrect code');
     }
     await this.prisma.$transaction([
@@ -537,11 +560,6 @@ export class AuthService {
     return sum._sum.attempts ?? 0;
   }
 
-  private async countCodeFailure(purpose: CodePurpose, identifier: string): Promise<void> {
-    const row = await this.prisma.oneTimeCode.findFirst({ where: { purpose, identifier }, orderBy: { createdAt: 'desc' } });
-    if (row) await this.prisma.oneTimeCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
-  }
-
   /**
    * Sends a six-digit code unless one was sent in the last minute. Used for email, phone and
    * sign-in codes. Asking for fresh codes does not reset the guess allowance: once the daily
@@ -571,8 +589,12 @@ export class AuthService {
     });
   }
 
-  /** Checks a code and burns it. Five wrong guesses kill a code; the daily limit covers re-issued codes. */
-  async consumeCode(purpose: CodePurpose, identifier: string, code: string): Promise<string> {
+  /**
+   * Checks a code without using it up. Five wrong guesses kill a code, and the daily limit covers
+   * re-issued codes. That limit can be run down by someone who merely knows the address; the
+   * emailed reset link is a separate, unguessable path that always remains open to the owner.
+   */
+  private async checkCode(purpose: CodePurpose, identifier: string, code: string) {
     const invalid = () => new BadRequestException({ statusCode: 400, code: 'INVALID_CODE', message: 'The code is incorrect or has expired' });
     if ((await this.codeFailures(purpose, identifier)) >= CODE_DAILY_FAILURE_LIMIT) throw invalid();
     const row = await this.prisma.oneTimeCode.findFirst({
@@ -585,11 +607,23 @@ export class AuthService {
       await this.prisma.oneTimeCode.update({ where: { id: row.id }, data: { attempts: { increment: 1 } } });
       throw invalid();
     }
+    return { id: row.id, userId: row.userId };
+  }
+
+  private async burnCode(id: string): Promise<void> {
     const claimed = await this.prisma.oneTimeCode.updateMany({
-      where: { id: row.id, consumedAt: null, attempts: { lt: CODE_MAX_ATTEMPTS } },
+      where: { id, consumedAt: null, attempts: { lt: CODE_MAX_ATTEMPTS } },
       data: { consumedAt: new Date() },
     });
-    if (claimed.count === 0) throw invalid();
+    if (claimed.count === 0) {
+      throw new BadRequestException({ statusCode: 400, code: 'INVALID_CODE', message: 'The code is incorrect or has expired' });
+    }
+  }
+
+  /** Checks a code and uses it up; returns the user it was issued to. */
+  async consumeCode(purpose: CodePurpose, identifier: string, code: string): Promise<string> {
+    const row = await this.checkCode(purpose, identifier, code);
+    await this.burnCode(row.id);
     return row.userId;
   }
 }

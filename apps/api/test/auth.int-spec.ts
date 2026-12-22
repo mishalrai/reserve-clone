@@ -382,7 +382,7 @@ describe('auth', () => {
       const u = await signUpCustomer(t);
       await Promise.all(Array.from({ length: 6 }, () => t.http.post(`${api}/login`).send({ email: u.email, password: 'wrong-password-1' })));
       const user = await t.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
-      expect(user.failedLoginCount).toBe(6);
+      expect(user.failedLoginCount).toBe(5);
       expect(user.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
     });
 
@@ -396,6 +396,39 @@ describe('auth', () => {
       const before = await t.prisma.notificationDelivery.count({ where: { recipient: u.email } });
       await t.http.post(`${api}/otp/request`).send({ identifier: u.email }).expect(202);
       expect(await t.prisma.notificationDelivery.count({ where: { recipient: u.email } })).toBe(before);
+    });
+
+    it('caps simultaneous second-factor guesses at the allowance', async () => {
+      const staff = await signInStaff(t, 'ADMIN');
+      const login = await t.http.post(`${api}/login`).send({ email: staff.email, password: PASSWORD }).expect(200);
+      const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+      const results = await Promise.all(Array.from({ length: 12 }, () => t.http.post(`${api}/mfa/verify`).set(auth).send({ code: '000000' })));
+      const statuses = results.map((r) => r.status);
+      expect(statuses.filter((s) => s === 401)).toHaveLength(5);
+      expect(statuses.filter((s) => s === 429)).toHaveLength(7);
+    });
+
+    it('caps simultaneous password guesses at the allowance', async () => {
+      const u = await signUpCustomer(t);
+      await Promise.all(Array.from({ length: 12 }, () => t.http.post(`${api}/login`).send({ email: u.email, password: 'wrong-password-1' })));
+      expect((await t.prisma.user.findUniqueOrThrow({ where: { id: u.id } })).failedLoginCount).toBe(5);
+    });
+
+    it('wrong passwords at verification are not charged to the emailed code', async () => {
+      const email = uniqueEmail();
+      await t.http.post(`${api}/register`).send({ fullName: 'Sita Sharma', email, password: PASSWORD }).expect(202);
+      const code = await lastCode(t, email);
+      for (let i = 0; i < 8; i++) await t.http.post(`${api}/verify-email`).send({ email, code, password: 'not-the-password-1' }).expect(400);
+      expect((await t.prisma.oneTimeCode.findFirstOrThrow({ where: { identifier: email } })).attempts).toBe(0);
+      await t.http.post(`${api}/verify-email`).send({ email, code, password: PASSWORD }).expect(200);
+    });
+
+    it('re-registering after the owner verified changes nothing', async () => {
+      const u = await signUpCustomer(t);
+      await t.http.post(`${api}/register`).send({ fullName: 'Someone Else', email: u.email, password: 'planted-secret-phrase-77' }).expect(202);
+      await t.http.post(`${api}/login`).send({ email: u.email, password: 'planted-secret-phrase-77' }).expect(401);
+      await t.http.post(`${api}/login`).send({ email: u.email, password: PASSWORD }).expect(200);
+      await t.http.get(`${api}/me`).set(u.auth).expect(200);
     });
 
     it('stores one-time content encrypted for real providers and erases it after sending', async () => {

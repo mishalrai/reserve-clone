@@ -312,7 +312,7 @@ function Detail({ id }: { id: string }) {
           <ol className="flex flex-col gap-3">
             {b.timeline.map((e, i) => (
               <li key={`${e.at}-${i}`} className="flex gap-3 text-sm">
-                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                <span className="mt-1.5 size-2 shrink-0 rounded-btn bg-primary" aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="font-semibold">{STATUS_LABEL[e.status] ?? e.status}</span>
                   <span className="text-secondary"> · {formatDateTime(e.at)}</span>

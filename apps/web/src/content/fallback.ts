@@ -1,7 +1,7 @@
 import { minutesLabel, refundPolicy, refundSummary, type SiteSettings } from '@/lib/settings';
 
 /**
- * Built-in copy for the information pages, written for Sawari. It is shown when the content
+ * Built-in copy for the information pages, written for Mgo. It is shown when the content
  * service has no published page for a slug. The figures in it (lead time, hold length, refund
  * tiers, the advance rule) are not written here: they are filled in from the public settings,
  * the same values the booking system enforces.
@@ -21,7 +21,7 @@ export function fallbackPages(s: SiteSettings): Record<string, FallbackPage> {
   const policy = refundPolicy(s);
   return {
   'how-it-works': {
-    title: 'How Sawari works',
+    title: 'How Mgo works',
     intro: 'From search to drop-off in six steps. No app to install: everything happens on this site.',
     updated: '2026-12-22',
     bodyMd: `
@@ -49,11 +49,11 @@ Open the booking in [My bookings](/account/bookings) and choose **Cancel booking
   },
   terms: {
     title: 'Terms and conditions',
-    intro: 'The rules for booking and travelling with Sawari. Please read them before you book.',
+    intro: 'The rules for booking and travelling with Mgo. Please read them before you book.',
     updated: '2026-12-22',
     bodyMd: `
 ## 1. Who we are
-Sawari is an online booking service for vehicles in Nepal. Vehicles and drivers are provided by independent operators that we vet and manage. When you book, you agree to these terms.
+Mgo is an online booking service for vehicles in Nepal. Vehicles and drivers are provided by independent operators that we vet and manage. When you book, you agree to these terms.
 
 ## 2. Your account
 You need an account to book. Keep your sign-in details to yourself and tell us straight away if you think someone else has used your account. We may ask you to confirm it is you (with your password or an emailed code) before sensitive changes such as adding a phone number, changing your password or closing your account.
@@ -146,8 +146,8 @@ You can see and correct your name and phone number in your profile, withdraw a d
 `,
   },
   about: {
-    title: 'About Sawari',
-    intro: 'Sawari means "a ride". We make it simple to book a good one anywhere in Nepal.',
+    title: 'About Mgo',
+    intro: 'We make it simple to book a good ride anywhere in Nepal.',
     updated: '2026-12-22',
     bodyMd: `
 ## Why we built it
@@ -161,7 +161,7 @@ Arranging a vehicle in Nepal has usually meant phone calls, comparing quotes by 
 - **Hot deals**: vehicles already heading your way, at a fixed lower price.
 
 ## How we work with operators
-Every vehicle on Sawari belongs to an operator we have checked. We look at the vehicle, its documents and its drivers before it is listed, and we remove vehicles that fall short.
+Every vehicle on Mgo belongs to an operator we have checked. We look at the vehicle, its documents and its drivers before it is listed, and we remove vehicles that fall short.
 
 ## Fair and clear
 The price you reserve is the price you pay. What is and is not included is listed on every vehicle, and our [cancellation rules](/terms) are the same ones the booking system applies automatically.
@@ -195,5 +195,5 @@ export const fallbackFaqs = (s: SiteSettings): { question: string; answer: strin
   { question: 'Can I book for the same day?', answer: s.minLeadMinutes > 0 ? `Yes, as long as the pickup is at least ${minutesLabel(s.minLeadMinutes)} away and a vehicle is free.` : 'Yes, as long as a vehicle is free.' },
   { question: 'What are hot deals?', answer: 'Vehicles that would otherwise travel a route empty, offered at a fixed lower price for a pickup within a set time window. Each deal can be booked once.' },
   { question: 'Can I book a trip with several stops?', answer: 'Not online yet. Call us and we will plan and price a multi-city trip for you.' },
-  { question: 'Which time zone are the times in?', answer: 'All times on Sawari are Nepal time (UTC+5:45), wherever you are when you book.' },
+  { question: 'Which time zone are the times in?', answer: 'All times on Mgo are Nepal time (UTC+5:45), wherever you are when you book.' },
 ];

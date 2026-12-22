@@ -4,7 +4,7 @@ import { Logo } from './logo';
 
 const GROUPS = [
   {
-    title: 'Sawari',
+    title: 'Mgo',
     links: [
       { href: '/about', label: 'About us' },
       { href: '/how-it-works', label: 'How it works' },
@@ -62,7 +62,7 @@ export function Footer() {
           </div>
         </div>
         <div className="mt-10 flex flex-col gap-2 border-t border-line/50 pt-6 text-sm text-secondary sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Sawari. All rights reserved.</p>
+          <p>© 2026 Mgo. All rights reserved.</p>
           <p>Prices in Nepalese rupees. Times in Nepal time.</p>
         </div>
       </div>

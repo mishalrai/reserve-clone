@@ -35,7 +35,7 @@ const safeNext = (next: string | null): string => {
 function Frame({ title, children, testId }: { title: string; children: React.ReactNode; testId: string }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10" data-testid={testId}>
-      <p className="mb-2 text-center text-lg font-extrabold text-primary">Sawari Admin</p>
+      <p className="mb-2 text-center text-lg font-extrabold text-primary">Mgo Admin</p>
       <div className="rounded-card bg-surface p-6 shadow-card">
         <h1 className="mb-4 text-xl font-extrabold">{title}</h1>
         {children}
@@ -253,13 +253,13 @@ function EnrolStep() {
         <form onSubmit={submit} noValidate className="mt-4 flex flex-col gap-4">
           <div>
             <p className="text-sm font-semibold">Secret key</p>
-            <p className="mt-1 break-all rounded-btn bg-field px-3 py-2 font-mono text-sm" data-testid="admin-mfa-secret">
+            <p className="mt-1 break-all rounded-card bg-field px-3 py-2 font-mono text-sm" data-testid="admin-mfa-secret">
               {setup.secret}
             </p>
           </div>
           <div>
             <p className="text-sm font-semibold">Setup address (for apps that accept one)</p>
-            <p className="mt-1 break-all rounded-btn bg-field px-3 py-2 font-mono text-xs" data-testid="admin-mfa-uri">
+            <p className="mt-1 break-all rounded-card bg-field px-3 py-2 font-mono text-xs" data-testid="admin-mfa-uri">
               {setup.otpauthUri}
             </p>
           </div>

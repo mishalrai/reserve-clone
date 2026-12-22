@@ -21,7 +21,7 @@ const readToken = (): string => new URLSearchParams(window.location.hash.replace
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10" data-testid="admin-accept-invite">
-      <p className="mb-2 text-center text-lg font-extrabold text-primary">Sawari Admin</p>
+      <p className="mb-2 text-center text-lg font-extrabold text-primary">Mgo Admin</p>
       <div className="rounded-card bg-surface p-6 shadow-card">{children}</div>
     </div>
   );
@@ -102,7 +102,7 @@ export default function AcceptInvitePage() {
   return (
     <Frame>
       <h1 className="mb-1 text-xl font-extrabold">Choose your password</h1>
-      <p className="mb-4 text-sm text-secondary">You have been invited to the Sawari staff area. Choose a password of at least 10 characters that you do not use anywhere else.</p>
+      <p className="mb-4 text-sm text-secondary">You have been invited to the Mgo staff area. Choose a password of at least 10 characters that you do not use anywhere else.</p>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="invite-form">
         <PasswordField label="New password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errs.password} required maxLength={128} autoFocus data-testid="invite-password" />
         <PasswordField label="New password again" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} error={errs.again} required maxLength={128} data-testid="invite-password-again" />

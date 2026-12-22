@@ -78,9 +78,9 @@ export function VehicleCard({ vehicle, price, terms, tripLine, whenLine, selecti
         </div>
         <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-secondary" title={`Operated by ${vehicle.supplier.name}`}>
           {vehicle.supplier.logo?.startsWith('/api/') ? (
-            <img src={vehicle.supplier.logo} alt="" className="size-8 rounded-full bg-page object-contain" />
+            <img src={vehicle.supplier.logo} alt="" className="size-8 rounded-btn bg-page object-contain" />
           ) : (
-            <span className="flex size-8 items-center justify-center rounded-full bg-tint text-primary" aria-hidden="true">
+            <span className="flex size-8 items-center justify-center rounded-btn bg-tint text-primary" aria-hidden="true">
               {vehicle.supplier.name.slice(0, 1).toUpperCase()}
             </span>
           )}
@@ -88,7 +88,7 @@ export function VehicleCard({ vehicle, price, terms, tripLine, whenLine, selecti
         </span>
       </header>
 
-      <VehiclePhoto src={vehicle.images[0]} alt={`${vehicle.name}`} className="mt-3 aspect-[16/9] w-full rounded-card" />
+      <VehiclePhoto src={vehicle.images[0]} alt={`${vehicle.name}`} className="mt-3 aspect-[16/9] w-full" />
 
       <div className="mt-3">
         <TermBadges badges={terms.badges} />
@@ -254,7 +254,7 @@ function VehicleInfoDialog({
         {tab === 'vehicle' && (
           <div className="grid gap-6 md:grid-cols-2">
             <div>
-              <VehiclePhoto src={images[shot] ?? null} alt={`${vehicle.name}, photo ${shot + 1}`} className="aspect-[16/10] w-full rounded-card" />
+              <VehiclePhoto src={images[shot] ?? null} alt={`${vehicle.name}, photo ${shot + 1}`} className="aspect-[16/10] w-full" />
               {images.length > 1 && (
                 <div className="mt-2 grid grid-cols-4 gap-2">
                   {images.map((src, i) => (

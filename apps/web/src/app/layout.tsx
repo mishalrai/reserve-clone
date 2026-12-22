@@ -10,7 +10,7 @@ import './globals.css';
 const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-jakarta', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: { default: 'Sawari — book a vehicle anywhere in Nepal', template: '%s · Sawari' },
+  title: { default: 'Mgo — book a vehicle anywhere in Nepal', template: '%s · Mgo' },
   description: 'Book cars, jeeps, vans and buses with a driver, self-drive rentals, tour packages and hourly hire across Nepal.',
   robots: { index: false, follow: false },
 };

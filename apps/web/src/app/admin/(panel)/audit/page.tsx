@@ -123,7 +123,7 @@ function Audit() {
               a.meta && typeof a.meta === 'object' && Object.keys(a.meta).length > 0 ? (
                 <details>
                   <summary className="text-xs font-semibold text-primary">Show</summary>
-                  <pre className="mt-1 max-w-xs whitespace-pre-wrap break-all rounded-btn bg-field p-2 text-xs">{JSON.stringify(a.meta, null, 2)}</pre>
+                  <pre className="mt-1 max-w-xs whitespace-pre-wrap break-all rounded-card bg-field p-2 text-xs">{JSON.stringify(a.meta, null, 2)}</pre>
                 </details>
               ) : (
                 '—'

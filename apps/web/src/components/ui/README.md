@@ -51,6 +51,7 @@ Text-like fields forward every native `<input>` attribute (`name`, `autoComplete
 | `Select` | `value: string`, `onChange(value)` | `options: { value, label, description?, disabled? }[]`, `placeholder`, `searchable` (default: more than ten options), `loading`, `icon`, `name`, `emptyText`. Custom listbox: arrows, Home/End, type-ahead, Enter, Escape; bottom sheet on phones |
 | `MultiSelect` | `value: string[]`, `onChange(values)` | Same props as `Select` |
 | `LocationAutocomplete` | `{ id, name } \| null` | Place search against the API |
+| `RoutePicker` | two `{ id, name } \| null` | Origin and destination as one box with a swap button |
 | `DatePicker` | `'YYYY-MM-DD'` or `''`, `onChange(value)` | Type it or pick it; `min` / `max` limit the calendar |
 | `DateRangePicker` | `{ from, to }`, `onChange(range)` | `fromTestId`, `toTestId`, `errorTestId`, `fromLabel`, `toLabel` |
 | `DateTimePicker` | UTC ISO string or `null`, `onChange(iso)` | Kathmandu time, half-hour slots; `min` / `max` (Date), `openSignal`, `disabledText`; `editable` also accepts a typed `YYYY-MM-DD HH:MM` to the minute |
@@ -78,4 +79,4 @@ Kathmandu calendar days (`DatePicker`, `DateRangePicker`).
 
 `field.tsx` (label/hint/error shell, size context) · `text-field.tsx` · `select.tsx` ·
 `choice.tsx` (tick boxes, radios, segmented control, switch) · `date-pickers.tsx` ·
-`file-upload.tsx` · `location-autocomplete.tsx` · `popover.tsx` · `controls.ts` (the barrel).
+`file-upload.tsx` · `location-autocomplete.tsx` · `route-picker.tsx` · `popover.tsx` · `controls.ts` (the barrel).

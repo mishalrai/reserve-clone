@@ -32,7 +32,7 @@ export function Carousel({ label, children }: { label: string; children: ReactNo
     const el = track.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
   };
-  const arrow = 'absolute top-1/2 z-10 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-primary shadow-pop hover:bg-tint disabled:hidden sm:flex';
+  const arrow = 'absolute top-1/2 z-10 hidden size-11 -translate-y-1/2 items-center justify-center rounded-btn bg-surface text-primary shadow-pop hover:bg-tint disabled:hidden sm:flex';
 
   return (
     <div className="relative min-w-0" role="group" aria-roledescription="carousel" aria-label={label}>

@@ -188,7 +188,7 @@ export function Popover({
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line/60 py-1.5 pl-4 pr-1.5">
           <p className="min-w-0 truncate text-sm font-bold">{title}</p>
-          <button type="button" onClick={() => onClose(true)} aria-label="Close" className="flex size-11 shrink-0 items-center justify-center rounded-full text-secondary hover:bg-field hover:text-ink">
+          <button type="button" onClick={() => onClose(true)} aria-label="Close" className="flex size-11 shrink-0 items-center justify-center rounded-btn text-secondary hover:bg-field hover:text-ink">
             <Icon name="close" size={18} />
           </button>
         </div>

@@ -30,10 +30,17 @@
   /* Accent on the blue bands (newsletter): focus rings that must show against primary. */
   --color-sun: #ffd166;
 
+  /*
+   * One corner radius for the whole app: every control, tab, card, chip and banner is 4px.
+   * The names are kept so each kind of element can be tuned again from here if needed.
+   * There are no exceptions: avatars, icon buttons, radio dots and the switch thumb are 4px too.
+   */
   --radius-btn: 4px;
-  --radius-tab: 10px;
-  --radius-card: 10px;
-  --radius-pill: 50px;
+  --radius-tab: 4px;
+  --radius-card: 4px;
+  --radius-pill: 4px;
+  --radius-seg: 4px;
+  --radius-banner: 4px;
 
   --shadow-card: 0 1px 2px rgb(26 32 44 / 0.04), 0 4px 16px rgb(26 32 44 / 0.05);
   --shadow-pop: 0 8px 30px rgb(26 32 44 / 0.16);
@@ -57,7 +64,15 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-  border-radius: 2px;
+}
+/*
+ * Focus ring corners for elements with no radius of their own (text links). In the base layer
+ * so that it never replaces the radius of a button, chip or card while it has focus.
+ */
+@layer base {
+  :focus-visible {
+    border-radius: var(--radius-btn);
+  }
 }
 
 button,
@@ -163,7 +178,7 @@ button:disabled {
 .ctl-input:focus,
 .ctl-input:focus-visible {
   outline: none;
-  border-radius: 0;
+  border-radius: var(--radius-btn);
 }
 .ctl-input::placeholder,
 .ctl-placeholder {
@@ -230,7 +245,7 @@ textarea.ctl-input {
   width: 1.75rem;
   height: 1.75rem;
   margin-inline: -0.25rem;
-  border-radius: 9999px;
+  border-radius: var(--radius-btn);
   color: var(--color-secondary);
 }
 .ctl-btn::after {
@@ -243,7 +258,7 @@ textarea.ctl-input {
   color: var(--color-ink);
 }
 .ctl-btn:focus-visible {
-  border-radius: 9999px;
+  border-radius: var(--radius-btn);
 }
 
 /* Check box, radio and switch: one size, one border, one focus ring. */
@@ -269,7 +284,7 @@ textarea.ctl-input {
     box-shadow 150ms;
 }
 .ctl-check > input[type='radio'] {
-  border-radius: 9999px;
+  border-radius: var(--radius-btn);
 }
 .ctl-check > input:hover {
   border-color: var(--color-primary);
@@ -284,7 +299,7 @@ textarea.ctl-input {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ctl-focus, var(--color-primary)) 24%, transparent);
 }
 .ctl-check > input[type='radio']:focus-visible {
-  border-radius: 9999px;
+  border-radius: var(--radius-btn);
 }
 .ctl-check > input[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -309,7 +324,7 @@ textarea.ctl-input {
 .ctl-check > span {
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 9999px;
+  border-radius: var(--radius-btn);
   background: currentColor;
 }
 .ctl-check > input:checked ~ svg,
@@ -337,6 +352,65 @@ textarea.ctl-input {
 
 dialog::backdrop {
   background: rgb(26 32 44 / 0.55);
+}
+
+/*
+ * Compact "segment" fields (the search form). A wrapper with `.seg` redraws any shared field
+ * inside it as one labelled box: a small upper-case label over the value in bold, the way the
+ * origin → destination box looks. Only the look changes; the control underneath is the same
+ * shared one, with the same keyboard behaviour, states and test ids.
+ */
+.seg [data-field] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.seg [data-field] > label,
+.seg [data-field] > span:first-child {
+  margin: 0;
+  color: var(--color-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+.seg .ctl {
+  min-height: 1.75rem !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+.seg [data-field]:hover {
+  border-color: var(--color-secondary);
+}
+.seg [data-field]:focus-within,
+.seg [data-field]:has(.ctl[data-open='true']) {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 24%, transparent);
+}
+.seg [data-field]:has(.ctl[data-invalid='true']) {
+  border-color: var(--color-danger);
+}
+.seg [data-field]:has(.ctl[data-disabled='true']) {
+  border-color: var(--color-line);
+  background: var(--color-field);
+  box-shadow: none;
+}
+.seg .ctl-placeholder,
+.seg .ctl-input::placeholder {
+  font-weight: 600;
 }
 
 /* The hero band: chevrons drawn in CSS, nothing downloaded. */

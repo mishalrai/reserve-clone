@@ -65,7 +65,7 @@ export function Dialog({
         'bg-surface p-0 text-ink shadow-pop',
         variant === 'modal'
           ? cn('m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] rounded-card', width)
-          : 'mr-auto ml-0 h-dvh max-h-none w-[min(22rem,calc(100vw-2.5rem))] rounded-none',
+          : 'mr-auto ml-0 h-dvh max-h-none w-[min(22rem,calc(100vw-2.5rem))] rounded-r-btn',
       )}
     >
       <div className={cn('flex flex-col', variant === 'modal' ? 'max-h-[calc(100dvh-1.5rem)]' : 'h-full')}>
@@ -76,7 +76,7 @@ export function Dialog({
           <button
             type="button"
             onClick={onClose}
-            className="flex size-10 items-center justify-center rounded-full text-secondary hover:bg-field hover:text-ink"
+            className="flex size-10 items-center justify-center rounded-btn text-secondary hover:bg-field hover:text-ink"
             aria-label="Close"
             data-testid="dialog-close"
           >

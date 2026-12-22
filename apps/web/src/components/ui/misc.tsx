@@ -84,7 +84,7 @@ export function Alert({
 export function EmptyState({ icon = 'info', title, children, action }: { icon?: IconName; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-12 text-center shadow-card" data-testid="empty-state">
-      <span className="flex size-12 items-center justify-center rounded-full bg-tint text-primary">
+      <span className="flex size-12 items-center justify-center rounded-btn bg-tint text-primary">
         <Icon name={icon} size={24} />
       </span>
       <p className="text-lg font-bold">{title}</p>

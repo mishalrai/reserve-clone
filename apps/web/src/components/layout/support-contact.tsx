@@ -42,7 +42,7 @@ export function ContactCards() {
   const card = 'flex items-center gap-4 rounded-card bg-surface p-5 shadow-card hover:shadow-pop';
   const item = (href: string, icon: 'phone' | 'mail', label: string, value: string, testId: string) => (
     <a href={href} className={card} data-testid={testId}>
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-btn bg-tint text-primary">
         <Icon name={icon} size={24} />
       </span>
       <span className="min-w-0">

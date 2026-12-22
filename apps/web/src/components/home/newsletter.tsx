@@ -37,7 +37,7 @@ export function Newsletter() {
   };
 
   return (
-    <section aria-labelledby="newsletter-title" className="overflow-hidden rounded-[20px] bg-primary text-white" data-testid="newsletter">
+    <section aria-labelledby="newsletter-title" className="overflow-hidden rounded-banner bg-primary text-white" data-testid="newsletter">
       <div className="grid items-center gap-6 p-6 md:grid-cols-[1fr_1.2fr] md:p-10">
         <svg viewBox="0 0 320 180" className="mx-auto hidden w-full max-w-xs md:block" aria-hidden="true">
           <rect x="40" y="40" width="240" height="120" rx="14" fill="#D6E4FD" />

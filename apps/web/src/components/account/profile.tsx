@@ -300,13 +300,13 @@ function DocumentsSection() {
         ) : !docs.data ? (
           <PageLoading label="Loading documents…" />
         ) : docs.data.length === 0 ? (
-          <p className="rounded-btn bg-page px-4 py-3 text-sm text-secondary" data-testid="documents-empty">
+          <p className="rounded-card bg-page px-4 py-3 text-sm text-secondary" data-testid="documents-empty">
             No documents uploaded yet.
           </p>
         ) : (
           <ul className="flex flex-col gap-2" data-testid="documents-list">
             {docs.data.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-btn bg-page px-4 py-3" data-testid="document-row">
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-page px-4 py-3" data-testid="document-row">
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-bold">
                     {DOC_TYPES[d.type]}

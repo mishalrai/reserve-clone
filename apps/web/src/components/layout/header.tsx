@@ -102,7 +102,7 @@ export function Header() {
             <>
               <Link
                 href="/account/notifications"
-                className="relative flex size-11 items-center justify-center rounded-full text-secondary hover:bg-field hover:text-primary"
+                className="relative flex size-11 items-center justify-center rounded-btn text-secondary hover:bg-field hover:text-primary"
                 aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
                 data-testid="header-bell"
               >
@@ -121,7 +121,7 @@ export function Header() {
                   aria-expanded={menu}
                   // The spoken name starts with what is shown, so voice-control users can say what they see.
                   aria-label={`${initials(user.fullName)}, account menu for ${user.fullName}`}
-                  className="flex size-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-white"
+                  className="flex size-11 items-center justify-center rounded-btn bg-primary text-sm font-bold text-white"
                   data-testid="account-menu"
                 >
                   {initials(user.fullName)}
@@ -148,7 +148,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => setDrawer(true)}
-            className="flex size-11 items-center justify-center rounded-full text-ink hover:bg-field lg:hidden"
+            className="flex size-11 items-center justify-center rounded-btn text-ink hover:bg-field lg:hidden"
             aria-label="Open menu"
             data-testid="menu-toggle"
           >

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Sawari admin' }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Mgo admin' }, robots: { index: false, follow: false } };
 
 /**
  * The admin area has its own chrome. The customer header and footer from the root layout are

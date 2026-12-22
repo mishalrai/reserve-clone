@@ -37,7 +37,7 @@ function Photos({ vehicle, canManage, onChange }: { vehicle: AdminVehicle; canMa
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {vehicle.images.map((img, i) => (
             <li key={img.id} className="min-w-0" data-testid="vehicle-photo">
-              {img.url ? <img src={img.url} alt={`${vehicle.name}, photo ${i + 1}`} className="aspect-[4/3] w-full rounded-btn bg-field object-cover" /> : <div className="aspect-[4/3] w-full rounded-btn bg-field" />}
+              {img.url ? <img src={img.url} alt={`${vehicle.name}, photo ${i + 1}`} className="aspect-[4/3] w-full rounded-card bg-field object-cover" /> : <div className="aspect-[4/3] w-full rounded-card bg-field" />}
               {canManage && (
                 <RowAction danger onClick={() => setRemoving(img.id)} testId="vehicle-photo-remove">
                   Remove photo {i + 1}
@@ -166,9 +166,9 @@ function Calendar({ vehicleId, canManage }: { vehicleId: string; canManage: bool
             })}
           </ul>
           <p className="mt-2 flex flex-wrap gap-3 text-xs text-secondary">
-            <span><span className="mr-1 inline-block size-2.5 rounded-full bg-success" aria-hidden="true" />Free</span>
-            <span><span className="mr-1 inline-block size-2.5 rounded-full bg-primary" aria-hidden="true" />Booked</span>
-            <span><span className="mr-1 inline-block size-2.5 rounded-full bg-danger" aria-hidden="true" />Blocked</span>
+            <span><span className="mr-1 inline-block size-2.5 rounded-btn bg-success" aria-hidden="true" />Free</span>
+            <span><span className="mr-1 inline-block size-2.5 rounded-btn bg-primary" aria-hidden="true" />Booked</span>
+            <span><span className="mr-1 inline-block size-2.5 rounded-btn bg-danger" aria-hidden="true" />Blocked</span>
             {days.length === MAX_GRID_DAYS && <span>The grid shows the first {MAX_GRID_DAYS} days; the list below covers the whole range.</span>}
           </p>
           <div className="mt-4">

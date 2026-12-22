@@ -123,7 +123,7 @@ function Sessions() {
         ) : (
           <ul className="flex flex-col gap-2" data-testid="sessions-list">
             {query.data.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-btn bg-page px-4 py-3" data-testid="session-row">
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-page px-4 py-3" data-testid="session-row">
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-bold">
                     {deviceName(s.userAgent)}

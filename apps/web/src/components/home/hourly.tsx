@@ -73,7 +73,7 @@ export function HomeHourly() {
             <article key={c.vehicleType.id} className="flex h-full flex-col rounded-card bg-surface p-4 shadow-card" data-testid="hourly-class-card">
               <h3 className="text-lg font-bold">{c.vehicleType.name}</h3>
               <p className="text-sm text-secondary">e.g. {c.sample.name}</p>
-              <VehiclePhoto src={c.sample.image} alt={c.sample.name} className="mt-3 aspect-[16/9] w-full rounded-card" />
+              <VehiclePhoto src={c.sample.image} alt={c.sample.name} className="mt-3 aspect-[16/9] w-full" />
               <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-secondary">
                 <span title={ENGINE_LABEL[c.sample.engine]}>
                   <span className="sr-only">Engine: </span>

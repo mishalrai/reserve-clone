@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { DateTimePicker, LocationAutocomplete, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
+import { DateTimePicker, RoutePicker, SegmentedControl, Select, type PickedLocation } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -169,7 +169,6 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
       options={[{ value: '', label: 'Any vehicle type' }, ...(types.data ?? []).map((t) => ({ value: t.id, label: `${t.name} (${t.seatMin === t.seatMax ? t.seatMax : `${t.seatMin}–${t.seatMax}`} seats)` }))]}
       icon="car"
       data-testid="search-vehicle-type"
-      wrapClassName="md:col-span-2"
     />
   );
 
@@ -192,7 +191,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
 
         {chip === 'multi-city' ? (
           <div className="mt-5 flex flex-col items-center gap-3 rounded-card bg-page px-6 py-10 text-center" data-testid="multi-city-panel">
-            <span className="flex size-12 items-center justify-center rounded-full bg-tint text-primary">
+            <span className="flex size-12 items-center justify-center rounded-btn bg-tint text-primary">
               <Icon name="route" size={24} />
             </span>
             <p className="text-lg font-bold">Multi-city booking is coming soon</p>
@@ -203,38 +202,36 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
             </SupportPhone>
           </div>
         ) : (
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="mt-5 flex flex-col gap-2.5">
+            {/* Row 1: where. Row 2: when and what. Both rows use the compact labelled boxes. */}
             {isTrip ? (
               <>
-                <LocationAutocomplete
-                  label="Pickup location"
-                  placeholder="From city, airport or hotel"
-                  value={from}
-                  onChange={(v) => {
-                    setFrom(v);
-                    setFromTouched(true);
-                    if (v && to?.id === v.id) setTo(null);
-                  }}
-                  error={errors.from}
-                  testId="search-from"
-                />
-                <LocationAutocomplete
-                  label="Destination"
-                  placeholder="To city, airport or hotel"
-                  value={needsDestination ? to : null}
-                  onChange={(v) => {
-                    setTo(v);
-                    if (v && !pickupAt) setOpenPickup((n) => n + 1);
-                  }}
-                  excludeId={from?.id}
-                  disabled={!needsDestination}
-                  disabledText="No destination"
-                  error={errors.to}
-                  testId="search-to"
-                />
+                <div>
+                  <RoutePicker
+                    from={from}
+                    to={to}
+                    onFrom={(v) => {
+                      setFrom(v);
+                      setFromTouched(true);
+                      if (v && to?.id === v.id) setTo(null);
+                    }}
+                    onTo={(v) => {
+                      setTo(v);
+                      if (v && !pickupAt) setOpenPickup((n) => n + 1);
+                    }}
+                    onSwap={() => {
+                      setFrom(to);
+                      setTo(from);
+                      setFromTouched(true);
+                    }}
+                    destinationDisabled={!needsDestination}
+                    fromError={errors.from}
+                    toError={errors.to}
+                  />
+                </div>
               </>
             ) : (
-              <>
+              <div className="seg grid gap-2.5 sm:grid-cols-2">
                 <Select
                   label="City"
                   value={cityId}
@@ -283,11 +280,12 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
                     data-testid="search-plan"
                   />
                 )}
-              </>
+              </div>
             )}
 
+            <div className="seg grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             <DateTimePicker
-              label="Pickup date and time"
+              label="Departure"
               value={pickupAt}
               onChange={(iso) => {
                 setPickupAt(iso);
@@ -301,7 +299,7 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
               testId="search-pickup-at"
             />
             <DateTimePicker
-              label="Return date and time"
+              label="Return"
               value={needsReturn ? returnAt : null}
               onChange={setReturnAt}
               min={minReturn}
@@ -311,7 +309,8 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
               openSignal={openReturn}
               testId="search-return-at"
             />
-            {typeSelect}
+            <div className="sm:col-span-2 lg:col-span-1">{typeSelect}</div>
+            </div>
           </div>
         )}
       </div>

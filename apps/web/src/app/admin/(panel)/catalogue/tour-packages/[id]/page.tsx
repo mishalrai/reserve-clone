@@ -171,7 +171,7 @@ function Detail({ id }: { id: string }) {
       </Panel>
 
       <Panel title="Image" testId="package-image" actions={<ImageUpload label={p.image ? 'Replace image' : 'Upload image'} path={`/admin/tour-packages/${p.id}/image`} onDone={q.reload} testId="package-image-upload" />}>
-        {p.image ? <img src={p.image} alt={p.title} className="aspect-[16/9] w-full max-w-md rounded-btn bg-field object-cover" /> : <p className="text-sm text-secondary">No image yet. JPEG, PNG or WebP, up to 5 MB.</p>}
+        {p.image ? <img src={p.image} alt={p.title} className="aspect-[16/9] w-full max-w-md rounded-card bg-field object-cover" /> : <p className="text-sm text-secondary">No image yet. JPEG, PNG or WebP, up to 5 MB.</p>}
       </Panel>
 
       <Panel title="Prices by vehicle category" testId="package-prices">

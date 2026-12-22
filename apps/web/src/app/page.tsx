@@ -54,7 +54,7 @@ export default async function HomePage() {
           <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {steps(settings).map((s, i) => (
               <li key={s.title} className="rounded-card bg-surface p-5 shadow-card">
-                <span className="flex size-12 items-center justify-center rounded-full bg-tint text-primary">
+                <span className="flex size-12 items-center justify-center rounded-btn bg-tint text-primary">
                   <Icon name={s.icon} size={24} />
                 </span>
                 <h3 className="mt-3 text-base font-bold">

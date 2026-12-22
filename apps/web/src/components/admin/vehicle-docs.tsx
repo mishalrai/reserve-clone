@@ -69,7 +69,7 @@ function Viewer({ doc, onClose }: { doc: VehicleDocument; onClose: () => void })
         </Alert>
       ) : state.url ? (
         <>
-          <img src={state.url} alt={`${labelOf(doc)} document`} className="mx-auto max-h-[70dvh] max-w-full rounded-btn" data-testid="vehicle-doc-image" />
+          <img src={state.url} alt={`${labelOf(doc)} document`} className="mx-auto max-h-[70dvh] max-w-full rounded-card" data-testid="vehicle-doc-image" />
           <p className="mt-3 text-center text-sm">
             <a href={state.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
               Open full size in a new tab

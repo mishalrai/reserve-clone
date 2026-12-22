@@ -18,7 +18,7 @@ export function NotAvailable() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center" data-testid="admin-not-available">
       <h1 className="text-2xl font-extrabold">Not available</h1>
-      <p className="text-sm text-secondary">This area is for Sawari staff. Your account does not have access to it.</p>
+      <p className="text-sm text-secondary">This area is for Mgo staff. Your account does not have access to it.</p>
       <LinkButton href="/">Back to the site</LinkButton>
     </div>
   );
@@ -106,7 +106,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh">
         <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r border-line/50 bg-surface px-3 py-4 lg:block" data-testid="admin-sidebar">
           <Link href="/admin" className="mb-5 flex items-center gap-2 px-3 text-lg font-extrabold text-primary">
-            Sawari <span className="rounded-pill bg-tint px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-dark">Admin</span>
+            Mgo <span className="rounded-pill bg-tint px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-dark">Admin</span>
           </Link>
           <NavLinks me={me} pathname={pathname} />
         </aside>
@@ -122,7 +122,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             >
               <Icon name="menu" />
             </button>
-            <span className="text-base font-extrabold text-primary lg:hidden">Sawari Admin</span>
+            <span className="text-base font-extrabold text-primary lg:hidden">Mgo Admin</span>
             <div className="ml-auto flex min-w-0 items-center gap-3">
               <div className="min-w-0 text-right leading-tight">
                 <p className="truncate text-sm font-bold" data-testid="admin-user-name">
@@ -147,7 +147,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       {drawer && (
-        <Dialog onClose={() => setDrawer(false)} title="Sawari Admin" variant="drawer" testId="admin-drawer">
+        <Dialog onClose={() => setDrawer(false)} title="Mgo Admin" variant="drawer" testId="admin-drawer">
           <NavLinks me={me} pathname={pathname} onNavigate={() => setDrawer(false)} />
         </Dialog>
       )}

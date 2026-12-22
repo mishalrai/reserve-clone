@@ -23,10 +23,10 @@ export function VehicleArt({ className, tone = 'primary' }: { className?: string
 export function VehiclePhoto({ src, alt, className }: { src: string | null | undefined; alt: string; className?: string }) {
   if (!src || !src.startsWith('/api/')) {
     return (
-      <div className={cn('flex items-center justify-center bg-page p-4', className)}>
+      <div className={cn('flex items-center justify-center rounded-card bg-page p-4', className)}>
         <VehicleArt />
       </div>
     );
   }
-  return <img src={src} alt={alt} loading="lazy" decoding="async" className={cn('bg-page object-cover', className)} />;
+  return <img src={src} alt={alt} loading="lazy" decoding="async" className={cn('rounded-card bg-page object-cover', className)} />;
 }

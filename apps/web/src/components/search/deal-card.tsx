@@ -60,14 +60,14 @@ export function DealCard({ deal, selecting, disabled, onSelect }: { deal: HotDea
         </Badge>
         <span className="text-xs font-semibold text-secondary">Limited time offer</span>
       </div>
-      <VehiclePhoto src={v.images[0]} alt={v.name} className="mt-3 aspect-[16/9] w-full rounded-card" />
+      <VehiclePhoto src={v.images[0]} alt={v.name} className="mt-3 aspect-[16/9] w-full" />
       <h3 className="mt-3 truncate text-lg font-bold">{v.name}</h3>
       <p className="flex items-center gap-2 text-sm font-semibold text-ink" data-testid="deal-route">
         <span className="truncate">{deal.from?.name ?? 'Pickup'}</span>
         <Icon name="arrowRight" size={16} className="shrink-0 text-primary" />
         <span className="truncate">{deal.to?.name ?? 'Destination'}</span>
       </p>
-      <dl className="mt-3 grid grid-cols-2 gap-2 rounded-btn bg-page p-3 text-xs">
+      <dl className="mt-3 grid grid-cols-2 gap-2 rounded-card bg-page p-3 text-xs">
         <div>
           <dt className="font-semibold text-secondary">Available from</dt>
           <dd className="font-bold">

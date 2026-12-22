@@ -62,7 +62,7 @@ export function BookingsList() {
               {data.items.map((b) => (
                 <li key={b.id}>
                   <Link href={`/account/bookings/${b.id}`} className="flex flex-col gap-4 rounded-card bg-surface p-4 shadow-card transition-shadow hover:shadow-pop sm:flex-row sm:items-center" data-testid="booking-row" data-booking-id={b.id}>
-                    <VehiclePhoto src={b.vehicle.images[0]} alt="" className="aspect-[4/3] w-full shrink-0 rounded-btn sm:w-32" />
+                    <VehiclePhoto src={b.vehicle.images[0]} alt="" className="aspect-[4/3] w-full shrink-0 sm:w-32" />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <Badge tone={statusTone(b.status)}>{STATUS_LABEL[b.status]}</Badge>

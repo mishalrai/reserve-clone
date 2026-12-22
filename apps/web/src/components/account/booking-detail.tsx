@@ -143,7 +143,7 @@ export function BookingDetail({ id }: { id: string }) {
           <Card className="p-5">
             <h2 className={h2}>Vehicle</h2>
             <div className="mt-3 flex gap-4">
-              <VehiclePhoto src={v.images[0]} alt={v.name} className="aspect-[4/3] w-32 shrink-0 rounded-btn" />
+              <VehiclePhoto src={v.images[0]} alt={v.name} className="aspect-[4/3] w-32 shrink-0" />
               <div className="min-w-0">
                 <p className="font-bold">{v.name}</p>
                 <p className="text-sm text-secondary">
@@ -214,7 +214,7 @@ export function BookingDetail({ id }: { id: string }) {
                 <h3 className="mt-4 text-sm font-bold">Online payment attempts</h3>
                 <ul className="mt-2 flex flex-col gap-2" data-testid="payment-attempts">
                   {payments.data.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-3 rounded-btn bg-page px-3 py-2 text-sm">
+                    <li key={p.id} className="flex items-center justify-between gap-3 rounded-card bg-page px-3 py-2 text-sm">
                       <span>
                         <span className="font-semibold">{formatMoney(p.amountPaisa)}</span>
                         <span className="block text-xs text-secondary">{formatDateTime(p.createdAt)}</span>
@@ -231,7 +231,7 @@ export function BookingDetail({ id }: { id: string }) {
                 <h3 className="mt-4 text-sm font-bold">Refunds</h3>
                 <ul className="mt-2 flex flex-col gap-2" data-testid="booking-refunds">
                   {b.refunds.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between gap-3 rounded-btn bg-page px-3 py-2 text-sm">
+                    <li key={r.id} className="flex items-center justify-between gap-3 rounded-card bg-page px-3 py-2 text-sm">
                       <span>
                         <span className="font-semibold">{formatMoney(r.amountPaisa)}</span>
                         <span className="block text-xs text-secondary">{formatDateTime(r.createdAt)}</span>
@@ -250,7 +250,7 @@ export function BookingDetail({ id }: { id: string }) {
               {b.timeline.map((e, i) => (
                 <li key={`${e.status}-${e.at}`} className="relative flex gap-3 pb-4 last:pb-0">
                   {i < b.timeline.length - 1 && <span className="absolute left-[7px] top-4 h-full w-px bg-line" aria-hidden="true" />}
-                  <span className="relative mt-1 size-[15px] shrink-0 rounded-full border-[3px] border-primary bg-surface" aria-hidden="true" />
+                  <span className="relative mt-1 size-[15px] shrink-0 rounded-btn border-[3px] border-primary bg-surface" aria-hidden="true" />
                   <span>
                     <span className="block text-sm font-bold">{STATUS_LABEL[e.status]}</span>
                     <span className="block text-xs text-secondary">{formatDateTime(e.at)}</span>

@@ -154,7 +154,7 @@ function TripSummary({ booking }: { booking: Booking }) {
   return (
     <>
       <div className="flex gap-3">
-        <VehiclePhoto src={v.images[0]} alt={v.name} className="aspect-[4/3] w-28 shrink-0 rounded-btn" />
+        <VehiclePhoto src={v.images[0]} alt={v.name} className="aspect-[4/3] w-28 shrink-0" />
         <div className="min-w-0">
           <p className="truncate font-bold">{v.name}</p>
           <p className="text-sm text-secondary">
@@ -462,7 +462,7 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
 
           <Card className="p-5">
             <h2 className={sectionTitle}>Confirmation</h2>
-            <Checkbox className="mt-4" label="Email me offers and travel ideas from Sawari (optional)" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} data-testid="checkout-marketing" />
+            <Checkbox className="mt-4" label="Email me offers and travel ideas from Mgo (optional)" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} data-testid="checkout-marketing" />
             <p className="mt-3 text-xs text-secondary">
               By booking you accept our{' '}
               <Link href="/terms" target="_blank" className="font-semibold text-primary underline">
@@ -519,7 +519,7 @@ function CheckoutForm({ booking, user, remaining, onBooking, reload }: { booking
           </div>
           <div className="mt-4 border-t border-line/50 pt-4">
             {hasPromo ? (
-              <div className="flex items-center justify-between gap-3 rounded-btn bg-success-tint px-3 py-2 text-sm" data-testid="promo-applied">
+              <div className="flex items-center justify-between gap-3 rounded-card bg-success-tint px-3 py-2 text-sm" data-testid="promo-applied">
                 <span className="flex items-center gap-2 font-semibold text-success">
                   <Icon name="tag" size={16} />
                   {appliedCode ? `${appliedCode} applied` : 'Promo code applied'}
@@ -627,7 +627,7 @@ function Confirmation({ booking }: { booking: Booking }) {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4" data-testid="checkout-confirmation">
       <Card className="flex flex-col items-center gap-3 px-6 py-8 text-center">
-        <span className={cn('flex size-14 items-center justify-center rounded-full', confirmed ? 'bg-success-tint text-success' : 'bg-warn-tint text-warn')}>
+        <span className={cn('flex size-14 items-center justify-center rounded-btn', confirmed ? 'bg-success-tint text-success' : 'bg-warn-tint text-warn')}>
           <Icon name={confirmed ? 'check' : 'clock'} size={30} />
         </span>
         <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold outline-none">
@@ -638,7 +638,7 @@ function Confirmation({ booking }: { booking: Booking }) {
             ? 'A confirmation is on its way to your email. Driver details will appear in your booking before the trip.'
             : 'Our team checks cash bookings before confirming them. You will get an email and a notification here as soon as it is confirmed.'}
         </p>
-        <p className="rounded-btn bg-page px-4 py-2 text-sm">
+        <p className="rounded-card bg-page px-4 py-2 text-sm">
           Booking reference <strong className="text-base tracking-wide" data-testid="booking-reference">{booking.reference}</strong>
         </p>
       </Card>

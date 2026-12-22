@@ -249,7 +249,7 @@ export function SegmentedControl<V extends string>({
             className={cn(
               'shrink-0 text-sm font-semibold disabled:opacity-60',
               variant === 'segmented'
-                ? cn('rounded-[7px] px-3', sz === 'sm' ? 'min-h-9 sm:min-h-7' : 'min-h-9', on ? 'bg-surface text-primary shadow-card' : 'text-secondary hover:text-ink')
+                ? cn('rounded-seg px-3', sz === 'sm' ? 'min-h-9 sm:min-h-7' : 'min-h-9', on ? 'bg-surface text-primary shadow-card' : 'text-secondary hover:text-ink')
                 : cn('rounded-pill border px-4', height, on ? 'border-primary bg-primary text-white' : 'border-transparent bg-tint text-primary-dark hover:brightness-95'),
             )}
           >
@@ -303,7 +303,7 @@ export function Switch({
           disabled && 'opacity-60',
         )}
       >
-        <span className={cn('absolute top-0.5 flex size-5 items-center justify-center rounded-full bg-surface text-primary shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')}>{loading && <Spinner size={12} />}</span>
+        <span className={cn('absolute top-0.5 flex size-5 items-center justify-center rounded-btn bg-surface text-primary shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')}>{loading && <Spinner size={12} />}</span>
       </span>
       <span className="min-w-0">
         {label}

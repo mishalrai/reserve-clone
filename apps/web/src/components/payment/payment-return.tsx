@@ -170,7 +170,7 @@ export function PaymentReturn() {
   return (
     <div className="mx-auto max-w-xl px-4 py-12">
       <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center" data-testid={testId}>
-        <span className={cn('flex size-14 items-center justify-center rounded-full', tone)}>
+        <span className={cn('flex size-14 items-center justify-center rounded-btn', tone)}>
           <Icon name={icon} size={30} />
         </span>
         <h1 ref={heading} tabIndex={-1} className="text-2xl font-extrabold outline-none" data-testid="payment-title">

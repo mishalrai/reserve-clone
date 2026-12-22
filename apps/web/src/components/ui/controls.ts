@@ -10,3 +10,4 @@ export { Checkbox, CheckboxGroup, Radio, RadioCard, RadioGroup, SegmentedControl
 export { DatePicker, DateRangePicker, DateTimePicker, TimePicker, timeOptions, type DateRange, type TimeOption } from './date-pickers';
 export { FileUpload, fileSize, type FileUploadProps } from './file-upload';
 export { LocationAutocomplete, type PickedLocation } from './location-autocomplete';
+export { RoutePicker } from './route-picker';

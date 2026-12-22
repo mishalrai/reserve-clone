@@ -254,7 +254,7 @@ export function AuthForms({
           </Button>
           <GoogleButton onCredential={google} />
           <p className="text-center text-sm text-secondary">
-            New to Sawari?{' '}
+            New to Mgo?{' '}
             <TextLink onClick={() => setScreen('register')} testId="auth-to-register">
               Create an account
             </TextLink>

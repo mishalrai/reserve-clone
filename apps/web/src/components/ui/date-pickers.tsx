@@ -185,13 +185,13 @@ function MonthGrid({
   return (
     <>
       <div className="mb-2 flex items-center justify-between">
-        <button type="button" onClick={() => moveMonth(-1)} disabled={prevDisabled} aria-label="Previous month" className="flex size-11 items-center justify-center rounded-full hover:bg-field disabled:opacity-40 sm:size-10">
+        <button type="button" onClick={() => moveMonth(-1)} disabled={prevDisabled} aria-label="Previous month" className="flex size-11 items-center justify-center rounded-btn hover:bg-field disabled:opacity-40 sm:size-10">
           <Icon name="chevronLeft" size={18} />
         </button>
         <p className="text-sm font-bold" aria-live="polite">
           {MONTHS_LONG[view.month - 1]} {view.year}
         </p>
-        <button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="flex size-11 items-center justify-center rounded-full hover:bg-field sm:size-10">
+        <button type="button" onClick={() => moveMonth(1)} aria-label="Next month" className="flex size-11 items-center justify-center rounded-btn hover:bg-field sm:size-10">
           <Icon name="chevronRight" size={18} />
         </button>
       </div>
@@ -220,7 +220,7 @@ function MonthGrid({
               onKeyDown={(e) => onKey(e, d)}
               onClick={() => onPick(d)}
               className={cn(
-                'flex aspect-square items-center justify-center rounded-full text-sm font-medium',
+                'flex aspect-square items-center justify-center rounded-btn text-sm font-medium',
                 on ? 'bg-primary text-white' : between?.(d) ? 'bg-tint' : 'hover:bg-tint',
                 !on && sameDay(today, d) && 'font-extrabold text-primary',
                 'disabled:font-medium disabled:text-muted disabled:line-through disabled:hover:bg-transparent',
@@ -259,7 +259,7 @@ function TimeSlots({ day, chosen, minMs, maxMs, onPick, onBack }: { day: Day; ch
   return (
     <>
       <div className="mb-2 flex items-center gap-2">
-        <button type="button" onClick={onBack} aria-label="Back to dates" className="flex size-11 items-center justify-center rounded-full hover:bg-field sm:size-10">
+        <button type="button" onClick={onBack} aria-label="Back to dates" className="flex size-11 items-center justify-center rounded-btn hover:bg-field sm:size-10">
           <Icon name="chevronLeft" size={18} />
         </button>
         <p className="text-sm font-bold">{formatDate(new Date(startOf(day)))}</p>

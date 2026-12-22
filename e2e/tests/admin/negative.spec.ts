@@ -6,7 +6,7 @@ import { auditActions, bookingById, query, revokeSessionsOfUser } from '../../su
 import { expect, test } from '../../support/fixtures';
 import { createStaff, openAdminAs, staffApi, staffToken } from '../../support/staff';
 import { ktmTime } from '../../support/time';
-import { chooseOption, rupees } from '../../support/ui';
+import { chooseOption, rupees, selectOptionOf } from '../../support/ui';
 
 /** Requests the page sends to an admin endpoint whose path ends with `suffix`. */
 function watch(page: Page, method: string, suffix: string): string[] {
@@ -32,7 +32,8 @@ test('session expiry mid-use: the next action sends staff to sign-in and no data
   await revokeSessionsOfUser(staff.id);
 
   // The next thing they do: change a filter.
-  await chooseOption(page.getByTestId('bookings-status'), 'PENDING_CONFIRMATION');
+  // Clicked directly: the page leaves for sign-in, so the select is not there to be checked afterwards.
+  await (await selectOptionOf(page.getByTestId('bookings-status'), 'PENDING_CONFIRMATION')).click();
   await expect(page).toHaveURL(/\/admin\/sign-in\?next=%2Fadmin%2Fbookings$/);
   await expect(page.getByTestId('admin-sign-in')).toBeVisible();
   // Nothing of the admin area is left behind.

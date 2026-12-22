@@ -15,5 +15,5 @@ export default defineConfig([
       'react/no-danger': 'error',
     },
   },
-  globalIgnores(['.next/**', 'next-env.d.ts', 'node_modules/**']),
+  globalIgnores(['.next/**', '.next-*/**', 'next-env.d.ts', 'node_modules/**']),
 ]);

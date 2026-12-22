@@ -3,12 +3,14 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { AuthGuard } from './common/auth.guard';
 import { AllExceptionsFilter } from './common/errors.filter';
 import { HealthController } from './health/health.controller';
 import { JobsModule } from './jobs/jobs.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SearchModule } from './search/search.module';
 import { SettingsModule } from './settings/settings.module';
 
 @Module({
@@ -24,6 +26,8 @@ import { SettingsModule } from './settings/settings.module';
     JobsModule,
     NotificationsModule,
     AuthModule,
+    SearchModule,
+    BookingsModule,
   ],
   controllers: [HealthController],
   providers: [

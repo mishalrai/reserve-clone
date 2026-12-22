@@ -431,6 +431,25 @@ describe('auth', () => {
       await t.http.get(`${api}/me`).set(u.auth).expect(200);
     });
 
+    it('very high failure counts cannot break sign-in once the lock has expired', async () => {
+      const u = await signUpCustomer(t);
+      const past = new Date(Date.now() - 1000);
+      await t.prisma.user.update({ where: { id: u.id }, data: { failedLoginCount: 40, lockedUntil: past } });
+      await t.http.post(`${api}/login`).send({ email: u.email, password: 'wrong-password-1' }).expect(401);
+      const locked = await t.prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+      expect(locked.lockedUntil!.getTime() - Date.now()).toBeLessThanOrEqual(60 * 60_000 + 1000);
+      await t.prisma.user.update({ where: { id: u.id }, data: { lockedUntil: past } });
+      await t.http.post(`${api}/login`).send({ email: u.email, password: PASSWORD }).expect(200);
+
+      const staff = await signInStaff(t, 'ADMIN');
+      await t.prisma.user.update({ where: { id: staff.id }, data: { mfaFailedCount: 40, mfaLockedUntil: past } });
+      const login = await t.http.post(`${api}/login`).send({ email: staff.email, password: PASSWORD }).expect(200);
+      const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+      await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: '000000' }).expect(401);
+      await t.prisma.user.update({ where: { id: staff.id }, data: { mfaLockedUntil: past } });
+      await t.http.post(`${api}/mfa/verify`).set(auth).send({ code: totp(staff.secret, Date.now() + 30_000) }).expect(204);
+    });
+
     it('stores one-time content encrypted for real providers and erases it after sending', async () => {
       const { NotificationsService } = await import('../src/notifications/notifications.service');
       const svc = t.app.get(NotificationsService) as any;

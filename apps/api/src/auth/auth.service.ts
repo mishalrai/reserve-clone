@@ -115,8 +115,10 @@ export class AuthService {
       await burnPasswordCheck(password);
       throw invalid();
     }
+    // Hash first so every path costs the same; the result is only used once the code has checked out.
+    const passwordOk = await verifyPassword(pending.passwordHash, password);
     const codeRow = await this.checkCode('EMAIL_VERIFY', email, code);
-    if (!(await verifyPassword(pending.passwordHash, password))) throw invalid();
+    if (!passwordOk) throw invalid();
     await this.burnCode(codeRow.id);
     // Only if the account is still unverified and still has the password that was just checked;
     // a concurrent re-registration changes the hash and makes this a no-op.
@@ -172,7 +174,7 @@ export class AuthService {
             UPDATE "User" SET
               "failedLoginCount" = "failedLoginCount" + 1,
               "lockedUntil" = CASE WHEN "failedLoginCount" + 1 >= ${LOCK_AFTER_FAILURES}
-                THEN now() + make_interval(mins => LEAST(60, power(2, "failedLoginCount" + 1 - ${LOCK_AFTER_FAILURES})::int))
+                THEN now() + make_interval(mins => LEAST(60, power(2, LEAST(6, "failedLoginCount" + 1 - ${LOCK_AFTER_FAILURES}))::int))
                 ELSE "lockedUntil" END
             WHERE "id" = ${userId} AND ("lockedUntil" IS NULL OR "lockedUntil" <= now())
             RETURNING "failedLoginCount" AS n`
@@ -180,7 +182,7 @@ export class AuthService {
             UPDATE "User" SET
               "mfaFailedCount" = "mfaFailedCount" + 1,
               "mfaLockedUntil" = CASE WHEN "mfaFailedCount" + 1 >= ${LOCK_AFTER_FAILURES}
-                THEN now() + make_interval(mins => LEAST(60, power(2, "mfaFailedCount" + 1 - ${LOCK_AFTER_FAILURES})::int))
+                THEN now() + make_interval(mins => LEAST(60, power(2, LEAST(6, "mfaFailedCount" + 1 - ${LOCK_AFTER_FAILURES}))::int))
                 ELSE "mfaLockedUntil" END
             WHERE "id" = ${userId} AND ("mfaLockedUntil" IS NULL OR "mfaLockedUntil" <= now())
             RETURNING "mfaFailedCount" AS n`;

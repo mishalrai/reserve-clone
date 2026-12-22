@@ -23,7 +23,7 @@ test('customer journey: search, register, pay with connectIPS, view and cancel t
 
   await test.step('open the site and search one way, Kathmandu to Pokhara', async () => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('The right vehicle for every road in Nepal');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Book a vehicle for any road in Nepal');
     const card = page.getByTestId('search-card');
     await expect(card.getByTestId('search-service-one-way')).toHaveAttribute('aria-checked', 'true');
     // Kathmandu is offered as the pickup by default.

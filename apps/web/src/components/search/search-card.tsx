@@ -77,7 +77,18 @@ function ToursArt() {
  * The search form. It only builds a URL: the results page reads everything from the query
  * string, so any search can be bookmarked or shared.
  */
-export function SearchCard({ preset, onSubmitted, floatingButton = true }: { preset?: SearchPreset; onSubmitted?: () => void; floatingButton?: boolean }) {
+export function SearchCard({
+  preset,
+  onSubmitted,
+  floatingButton = true,
+  flat = false,
+}: {
+  preset?: SearchPreset;
+  onSubmitted?: () => void;
+  floatingButton?: boolean;
+  /** No card of its own: the form sits straight on a band the page provides (the home page). */
+  flat?: boolean;
+}) {
   const router = useRouter();
   const [chip, setChip] = useState<Chip>(preset?.service ?? 'one-way');
   const [from, setFrom] = useState<PickedLocation | null>(preset?.from ?? null);
@@ -238,13 +249,13 @@ export function SearchCard({ preset, onSubmitted, floatingButton = true }: { pre
   );
 
   return (
-    <form onSubmit={submit} noValidate className={cn('@container relative rounded-card bg-surface p-4 shadow-card sm:p-6', floatingButton && 'pb-12 sm:pb-12')} data-testid="search-card" aria-label="Search vehicles">
+    <form onSubmit={submit} noValidate className={cn('@container relative bg-surface', flat ? 'pt-4 sm:pt-5' : 'rounded-card p-4 shadow-card sm:p-6', floatingButton && 'pb-12 sm:pb-12')} data-testid="search-card" aria-label="Search vehicles">
       <div role="tablist" aria-label="What are you booking?" className="flex justify-center gap-4 sm:gap-8">
         {tabBtn('trips', 'Trips')}
         {tabBtn('tours', 'Tours')}
       </div>
 
-      <div id="search-panel" role="tabpanel" aria-labelledby={`search-tab-${tab}`} className="mt-4">
+      <div id="search-panel" role="tabpanel" aria-labelledby={`search-tab-${tab}`} className="mt-8 sm:mt-11">
         <SegmentedControl
           label="Service"
           variant="pills"

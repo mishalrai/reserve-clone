@@ -138,7 +138,9 @@ function RouteHalf({ label, placeholder, value, onChange, excludeId, disabled, d
         />
         <Icon name="chevronDown" size={14} className={cn('hidden shrink-0 text-secondary transition-transform sm:block', open && 'rotate-180')} />
       </div>
-      <p id={`${id}-err`} role="alert" className={cn('text-xs font-medium text-danger', error ? 'mt-1' : 'sr-only')}>
+      {/* Hangs below the box, so the box keeps its height when a message appears. */}
+      <p id={`${id}-err`} role="alert" className={cn('text-xs font-medium text-danger', error ? cn('absolute top-full mt-1 flex items-center gap-1 whitespace-nowrap', align === 'end' ? 'left-6 sm:left-7' : 'left-3.5') : 'sr-only')}>
+        {error && <Icon name="alert" size={14} className="shrink-0" />}
         {error}
       </p>
 
@@ -213,7 +215,13 @@ interface RoutePickerProps {
 export function RoutePicker({ from, to, onFrom, onTo, onSwap, destinationDisabled, fromError, toError }: RoutePickerProps) {
   const canSwap = !destinationDisabled && Boolean(from || to);
   return (
-    <div className="relative grid h-full grid-cols-2 divide-x divide-line rounded-card border border-line bg-surface" role="group" aria-label="Route" data-testid="route-picker">
+    <div
+      // Stacked above other fields, a message needs room under the box; in a single row it already has it.
+      className={cn('relative grid h-full grid-cols-2 divide-x divide-line rounded-card border border-line bg-surface', (fromError || toError) && 'mb-[1.125rem] @[68rem]:mb-0')}
+      role="group"
+      aria-label="Route"
+      data-testid="route-picker"
+    >
       <RouteHalf label="Origin" placeholder="Pickup city, airport, hotel" value={from} onChange={onFrom} error={fromError} testId="search-from" align="start" />
       <RouteHalf
         label="Destination"

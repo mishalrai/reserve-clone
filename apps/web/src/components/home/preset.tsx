@@ -36,7 +36,7 @@ export function HomeSearchCard() {
   const { preset, version } = useContext(StateContext);
   return (
     <div id="search" className="scroll-mt-24">
-      <SearchCard key={version} preset={preset} />
+      <SearchCard key={version} preset={preset} flat />
     </div>
   );
 }

@@ -39,7 +39,7 @@ None in the last run.
 
 - SF-11 (Low, accepted): the daily cap on wrong one-time-code guesses can be used to pause
   code sign-in for a known address for a day; the emailed reset link stays available.
-- 28 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
+- 29 other findings fixed and covered by regression tests (SECURITY_FINDINGS.md).
 - Not yet reviewed: search/catalogue, storage, admin.
 
 ## Blocked (needs the owner)

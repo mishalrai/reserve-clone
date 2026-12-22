@@ -260,12 +260,13 @@ export class OperationsService implements OnModuleInit {
    */
   async reconcile(actor: AuthUser, paymentId: string) {
     const res = await this.prisma.payment.updateMany({
-      where: { id: paymentId, status: 'SUCCEEDED', reconciledAt: null, OR: [{ recordedById: null }, { recordedById: { not: actor.id } }] },
+      where: { id: paymentId, status: 'SUCCEEDED', reconciledAt: null, userId: { not: actor.id }, OR: [{ recordedById: null }, { recordedById: { not: actor.id } }] },
       data: { reconciledAt: new Date(), reconciledById: actor.id },
     });
     if (res.count === 0) {
-      const p = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { recordedById: true, status: true, reconciledAt: true } });
+      const p = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { recordedById: true, userId: true, status: true, reconciledAt: true } });
       if (p?.status === 'SUCCEEDED' && !p.reconciledAt && p.recordedById === actor.id) throw ownWork('A payment you recorded must be reconciled by someone else');
+      if (p?.status === 'SUCCEEDED' && !p.reconciledAt && p.userId === actor.id) throw ownWork('You cannot reconcile a payment on your own booking');
       throw conflict('NOT_RECONCILABLE', 'Only a successful payment that is not yet reconciled can be reconciled');
     }
     await this.audit.log({ actor, action: 'payment.reconciled', targetType: 'Payment', targetId: paymentId });
@@ -341,14 +342,16 @@ export class OperationsService implements OnModuleInit {
 
   /**
    * A driving licence is only approved with an expiry date the reviewer has read off the
-   * document, and that date must be in the future; self-drive checks rely on it.
+   * document and entered themselves, and that date must be in the future; self-drive checks rely on it.
    */
   async reviewDocument(actor: AuthUser, id: string, approve: boolean, note?: string, expiresOn?: Date) {
     if (!approve && !note) throw new BadRequestException('Say why the document is not accepted');
     const pending = await this.prisma.userDocument.findUnique({ where: { id } });
     if (!pending || pending.status !== 'PENDING') throw conflict('INVALID_STATE', 'This document is not waiting for review');
     if (pending.userId === actor.id) throw ownWork('Your own documents must be reviewed by someone else');
-    const expiry = expiresOn ?? pending.expiresOn;
+    // The date the customer typed at upload is a claim, not evidence: for a licence the reviewer
+    // must enter the date they read on the document itself.
+    const expiry = pending.type === 'DRIVING_LICENSE' ? expiresOn : (expiresOn ?? pending.expiresOn);
     if (approve && pending.type === 'DRIVING_LICENSE') {
       if (!expiry) throw new BadRequestException('Enter the expiry date shown on the licence');
       if (expiry <= new Date()) throw new BadRequestException('This licence has expired');

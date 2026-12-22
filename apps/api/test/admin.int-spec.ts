@@ -318,6 +318,10 @@ describe('admin: fleet and operations', () => {
       expect((await t.http.post(`${A}/bookings/${own}/cash`).set(finance.auth).set('Idempotency-Key', key()).send({ amountPaisa: 1000 }).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
       const ownRefund = await t.prisma.refund.create({ data: { bookingId: own, amountPaisa: 1000, reason: 'Test', requestedById: admin.id } });
       await post(finance, `/refunds/${ownRefund.id}/decision`, { approve: true }).expect(403);
+      // Nor may they reconcile a payment made on it, even one a colleague recorded.
+      await t.http.post(`${A}/bookings/${own}/cash`).set(admin.auth).set('Idempotency-Key', key()).send({ amountPaisa: 1000 }).expect(200);
+      const ownPayment = await t.prisma.payment.findFirstOrThrow({ where: { bookingId: own } });
+      expect((await post(finance, `/payments/${ownPayment.id}/reconcile`).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
       expect((await t.prisma.refund.findUniqueOrThrow({ where: { id: ownRefund.id } })).status).toBe('REQUESTED');
     });
 
@@ -346,7 +350,9 @@ describe('admin: fleet and operations', () => {
       await t.http.get(queue.body.items[0].file).set(admin.auth).expect(200);
 
       await post(admin, `/documents/${up.body.id}/review`, { approve: false }).expect(400);
-      await post(admin, `/documents/${up.body.id}/review`, { approve: true }).expect(200);
+      // The customer's own claimed date (2031) is not enough; the reviewer enters what the document says.
+      await post(admin, `/documents/${up.body.id}/review`, { approve: true }).expect(400);
+      expect((await post(admin, `/documents/${up.body.id}/review`, { approve: true, expiresOn: '2029-03-31' }).expect(200)).body.expiresOn).toBe('2029-03-31T00:00:00.000Z');
       await post(admin, `/documents/${up.body.id}/review`, { approve: false, note: 'Second thoughts' }).expect(409);
 
       const h = await t.http.post('/api/v1/bookings/holds').set(u.auth).set('Idempotency-Key', key())
@@ -368,7 +374,7 @@ describe('admin: fleet and operations', () => {
       const mine = await t.http.post('/api/v1/users/me/documents').set(admin.auth).field('type', 'DRIVING_LICENSE').field('expiresOn', '2031-01-01').attach('file', PNG, 'me.png').expect(201);
       expect((await post(admin, `/documents/${mine.body.id}/review`, { approve: true }).expect(403)).body.code).toBe('SEPARATION_OF_DUTIES');
       const ops = await signInStaff(t, 'OPERATIONS_MANAGER');
-      await post(ops, `/documents/${mine.body.id}/review`, { approve: true }).expect(200);
+      await post(ops, `/documents/${mine.body.id}/review`, { approve: true, expiresOn: '2031-01-01' }).expect(200);
     });
 
     it('an approved licence with no recorded expiry does not unlock self-drive', async () => {

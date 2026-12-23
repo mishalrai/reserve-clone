@@ -207,7 +207,7 @@ export function HotDealsList() {
               </Button>
             </div>
           ) : !data ? (
-            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-hidden="true">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
               {Array.from({ length: 3 }, (_, i) => (
                 <Skeleton key={i} className="h-96" />
               ))}
@@ -228,7 +228,7 @@ export function HotDealsList() {
             </EmptyState>
           ) : (
             <>
-              <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {data.items.map((deal) => (
                   <DealCard key={deal.id} deal={deal} selecting={hold.busyId === deal.id} disabled={hold.busyId !== null && hold.busyId !== deal.id} onSelect={(request) => hold.start(request, deal.id)} />
                 ))}

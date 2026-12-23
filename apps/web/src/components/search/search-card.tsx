@@ -13,7 +13,7 @@ import { useSettings } from '@/components/settings-provider';
 import { useMinute, useQuery } from '@/lib/hooks';
 import { searchHref, type SearchState, type ServiceSlug } from '@/lib/search';
 import { leadMessage } from '@/lib/settings';
-import { DAY, HOUR, dayKeyToDate, ktmDayKey, ktmParts } from '@/lib/time';
+import { DAY, HOUR, MONTHS_LONG, dayKeyToDate, formatTime, ktmDayKey, ktmParts } from '@/lib/time';
 import type { HourlyPlan, LocationRef, Paged, TourPackage, VehicleType } from '@/lib/types';
 
 export interface SearchPreset {
@@ -60,6 +60,19 @@ function toInstant(day: string, time: string): string | null {
   return new Date(start.getTime() + (Number(m[1]) * 60 + Number(m[2])) * 60_000).toISOString();
 }
 
+/** The form's contents in a few words: where, when and what. */
+export interface SearchSummaryText {
+  tab: 'trips' | 'tours';
+  where: string;
+  when: string;
+  what: string;
+}
+
+const shortWhen = (iso: string): string => {
+  const p = ktmParts(new Date(iso));
+  return `${p.day} ${MONTHS_LONG[p.month - 1]!.slice(0, 3)}, ${formatTime(iso)}`;
+};
+
 /** Two snow-capped peaks under a sun: the picture on the Tours tab. Drawn inline. */
 function ToursArt() {
   return (
@@ -82,12 +95,15 @@ export function SearchCard({
   onSubmitted,
   floatingButton = true,
   flat = false,
+  onSummary,
 }: {
   preset?: SearchPreset;
   onSubmitted?: () => void;
   floatingButton?: boolean;
   /** No card of its own: the form sits straight on a band the page provides (the home page). */
   flat?: boolean;
+  /** Told, in a few words, what the form currently holds (for the compact search bar). */
+  onSummary?: (summary: SearchSummaryText) => void;
 }) {
   const router = useRouter();
   const [chip, setChip] = useState<Chip>(preset?.service ?? 'one-way');
@@ -123,6 +139,16 @@ export function SearchCard({
   const cities = useQuery(tab === 'tours' ? `cities:${chip}` : null, () => api<LocationRef[]>(chip === 'package' ? '/tour-packages/cities' : '/hourly/cities'));
   const packages = useQuery(chip === 'package' && cityId ? `packages:${cityId}` : null, () => api<TourPackage[]>('/tour-packages', { query: { cityId } }));
   const plans = useQuery(chip === 'hourly' && cityId ? `plans:${cityId}` : null, () => api<HourlyPlan[]>('/hourly/plans', { query: { cityId } }));
+
+  // Keep the compact bar's wording in step with the form.
+  const cityName = cities.data?.find((c) => c.id === cityId)?.name;
+  const typeName = types.data?.find((t) => t.id === vehicleTypeId)?.name;
+  const summaryWhere = isTrip ? `${from?.name ?? 'Pickup'}${needsDestination ? ` → ${to?.name ?? 'Where to?'}` : ''}` : chip === 'multi-city' ? 'Multi city' : (cityName ?? 'Choose a city');
+  const summaryWhen = pickupAt ? `${shortWhen(pickupAt)}${needsReturn && returnAt ? ` – ${shortWhen(returnAt)}` : ''}` : 'Any date';
+  const summaryWhat = typeName ?? 'Any vehicle';
+  useEffect(() => {
+    onSummary?.({ tab, where: summaryWhere, when: summaryWhen, what: summaryWhat });
+  }, [onSummary, tab, summaryWhere, summaryWhen, summaryWhat]);
 
   // Most trips start in Kathmandu, so offer it as the pickup until the customer chooses otherwise.
   useEffect(() => {

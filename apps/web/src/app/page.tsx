@@ -2,7 +2,8 @@ import { HomeHotDeals } from '@/components/home/hot-deals';
 import { HomeHourly } from '@/components/home/hourly';
 import { Journey, type JourneyStep } from '@/components/home/journey';
 import { Newsletter } from '@/components/home/newsletter';
-import { HomePresetProvider, HomeSearchCard } from '@/components/home/preset';
+import { HomeSearch } from '@/components/home/home-search';
+import { HomePresetProvider } from '@/components/home/preset';
 import { LinkButton } from '@/components/ui/button';
 import { holdLabel, type SiteSettings } from '@/lib/settings';
 import { loadSettings } from '@/lib/settings.server';
@@ -18,15 +19,7 @@ export default async function HomePage() {
   const settings = await loadSettings();
   return (
     <HomePresetProvider>
-            <section aria-labelledby="hero-title" className="border-b border-line/60 bg-surface shadow-card">
-        {/* A white band across the whole page, joined to the header, holding the search form. */}
-        <div className="mx-auto max-w-[1440px] px-4 md:px-8 xl:px-gutter">
-          <h1 id="hero-title" className="sr-only">
-            Book a vehicle for any road in Nepal
-          </h1>
-          <HomeSearchCard />
-        </div>
-      </section>
+            <HomeSearch />
 
       <div className="mx-auto mt-20 flex max-w-[1440px] flex-col gap-16 px-4 md:px-8 xl:px-gutter [&>*]:min-w-0">
         <HomeHotDeals />

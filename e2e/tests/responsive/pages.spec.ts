@@ -52,6 +52,18 @@ test('home', async ({ page }, testInfo) => {
   await expectReachable(page, page.getByTestId('search-pickup-at'));
   await expectReachable(page, page.getByTestId('home-explore-deals'));
   await expectReachable(page, page.getByTestId('newsletter-submit'));
+
+  // Scrolled down, the search form folds into a compact bar: in the middle of the header on wide
+  // screens (where it takes the place of the header links), in a strip under it on narrow ones.
+  await expect(page.getByTestId('home-search')).toHaveAttribute('data-state', 'compact');
+  const compact = isNarrow(testInfo) ? page.getByTestId('home-search').getByTestId('compact-search') : page.locator('#header-slot').getByTestId('compact-search');
+  await expectReachable(page, compact.getByTestId('compact-where'));
+  await expectReachable(page, compact.getByTestId('compact-submit'));
+  await expectNoHorizontalOverflow(page);
+
+  // Back at the top the whole form and the header links are there again.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByTestId('home-search')).toHaveAttribute('data-state', 'full');
   if (isNarrow(testInfo)) await expect(page.getByTestId('menu-toggle')).toBeVisible();
   else await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expectNoHorizontalOverflow(page);

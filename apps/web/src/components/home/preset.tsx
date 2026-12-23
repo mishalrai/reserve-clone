@@ -1,7 +1,10 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { SearchCard, type SearchPreset } from '@/components/search/search-card';
+import type { SearchPreset } from '@/components/search/search-card';
+
+/** Asks the home search to open (it may be collapsed into the compact bar). `detail` names the field to start in. */
+export const OPEN_SEARCH = 'mgo:open-search';
 
 const PresetContext = createContext<(preset: SearchPreset) => void>(() => {});
 
@@ -18,11 +21,8 @@ export function HomePresetProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ preset: undefined, version: 0 });
   const apply = useCallback((preset: SearchPreset) => {
     setState((s) => ({ preset, version: s.version + 1 }));
-    requestAnimationFrame(() => {
-      const el = document.getElementById('search');
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el?.querySelector<HTMLElement>('[data-testid="search-pickup-at"]')?.focus({ preventScroll: true });
-    });
+    // The search form is always within reach at the top of the screen: open it at the date field.
+    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(OPEN_SEARCH, { detail: 'when' })));
   }, []);
   const value = useMemo(() => state, [state]);
   return (
@@ -32,11 +32,5 @@ export function HomePresetProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function HomeSearchCard() {
-  const { preset, version } = useContext(StateContext);
-  return (
-    <div id="search" className="scroll-mt-24">
-      <SearchCard key={version} preset={preset} flat />
-    </div>
-  );
-}
+/** The preset the search form should start from, and a counter that changes when a new one is applied. */
+export const useHomePreset = () => useContext(StateContext);

@@ -63,10 +63,12 @@ export function Header() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-btn focus:bg-primary focus:px-3 focus:py-2 focus:text-white">
         Skip to content
       </a>
+      {/* Where a page may place something in the middle of the header (the home page's compact search). */}
+      <div id="header-slot" className="pointer-events-none absolute inset-x-0 top-0 hidden h-16 items-center justify-center lg:flex" />
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 md:px-8 xl:px-gutter">
         <div className="flex items-center gap-8">
           <Logo />
-          <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
+          <nav aria-label="Main" data-header-nav="" className="hidden items-center gap-6 lg:flex">
             {SITE_LINKS.map((l) => (
               <Link key={l.href} href={l.href} className="rounded-btn text-sm font-semibold text-secondary hover:text-primary" aria-current={pathname === l.href ? 'page' : undefined}>
                 {l.label}

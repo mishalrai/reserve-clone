@@ -435,6 +435,108 @@ dialog::backdrop {
   }
 }
 
+/*
+ * The home search folding into its compact bar and back.
+ *
+ * The band wipes upwards into the header while its contents shrink slightly towards the top;
+ * the compact bar starts a little larger and lower and settles into place, so the two read as
+ * one thing changing size rather than one thing vanishing and another appearing. Everything
+ * moves on the same curve (fast start, long soft landing). `visibility` flips only once the
+ * movement has finished, so nothing blinks out part-way.
+ */
+.search-band,
+.search-band > *,
+.search-compact,
+.search-dim {
+  --search-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --search-time: 420ms;
+}
+.search-band[data-hidden='true'] {
+  visibility: hidden;
+}
+/*
+ * The wipe is an animation, not a resting style: a clip left on the band would also cut off the
+ * date picker and place list that open below it. It runs only after the page has first been
+ * scrolled (`data-anim`), so the form does not wipe in on page load.
+ */
+.search-band[data-anim='true'][data-hidden='false'] {
+  animation: search-band-in var(--search-time) var(--search-ease);
+}
+.search-band[data-anim='true'][data-hidden='true'] {
+  animation: search-band-out var(--search-time) var(--search-ease);
+}
+/* The negative bottom edge keeps the Search button, which hangs below the band, in view. */
+@keyframes search-band-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 -4rem 0);
+  }
+}
+@keyframes search-band-out {
+  from {
+    visibility: visible;
+    clip-path: inset(0 0 -4rem 0);
+  }
+  to {
+    visibility: visible;
+    clip-path: inset(0 0 100% 0);
+  }
+}
+.search-band > * {
+  transform-origin: top center;
+  transition:
+    transform var(--search-time) var(--search-ease),
+    opacity 320ms ease;
+}
+.search-band[data-hidden='true'] > * {
+  transform: translateY(-1.5rem) scale(0.94);
+  opacity: 0;
+  transition-duration: var(--search-time), 220ms;
+}
+.search-compact {
+  transform-origin: top center;
+  transition:
+    transform var(--search-time) var(--search-ease),
+    opacity 280ms ease 90ms,
+    visibility 0s linear 0s;
+}
+.search-compact[data-hidden='true'] {
+  visibility: hidden;
+  transform: translateY(1.75rem) scale(1.22, 1.12);
+  opacity: 0;
+  transition:
+    transform 320ms var(--search-ease),
+    opacity 160ms ease,
+    visibility 0s linear 320ms;
+}
+/* The strip under the header on phones is as wide as the page: it slides, it must not grow sideways. */
+.search-compact.search-strip[data-hidden='true'] {
+  transform: translateY(-0.75rem);
+}
+.search-dim {
+  transition:
+    opacity 320ms ease,
+    visibility 0s linear 0s;
+}
+.search-dim[data-hidden='true'] {
+  visibility: hidden;
+  opacity: 0;
+  transition-delay: 0s, 320ms;
+}
+/* While the compact search sits in the middle of the header, the header's own links step aside. */
+[data-header-nav] {
+  transition:
+    opacity 220ms ease,
+    visibility 0s linear 0s;
+}
+body[data-compact-search='true'] [data-header-nav] {
+  visibility: hidden;
+  opacity: 0;
+  transition-delay: 0s, 220ms;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
@@ -451,5 +553,6 @@ dialog::backdrop {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

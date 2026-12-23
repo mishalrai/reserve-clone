@@ -31,12 +31,16 @@ const subscribeScroll = (cb: () => void) => {
     window.removeEventListener('resize', cb);
   };
 };
-/** The height of the filter row while it is held under the header, 0 while it is in its own place. */
+/**
+ * The height of the filter row where it can be held under the header (0 where it cannot, on
+ * phones): positive while it is being held there, negative while it is in its own place.
+ */
 const stuckHeight = (): number => {
   const el = document.getElementById('deal-filters');
   if (!el || getComputedStyle(el).position !== 'sticky') return 0;
   const box = el.getBoundingClientRect();
-  return box.top <= HEADER_PX + 0.5 ? Math.round(box.height) : 0;
+  const height = Math.round(box.height);
+  return box.top <= HEADER_PX + 0.5 ? height : -height;
 };
 const notStuck = () => 0;
 
@@ -47,7 +51,8 @@ export function HotDealsList() {
   const hydrated = useHydrated();
   const minute = useMinute();
   const [drawer, setDrawer] = useState(false);
-  const stuck = useSyncExternalStore(subscribeScroll, stuckHeight, notStuck);
+  const held = useSyncExternalStore(subscribeScroll, stuckHeight, notStuck);
+  const stuck = held > 0;
   const [showAllRoutes, setShowAllRoutes] = useState(false);
 
   const f = useMemo(() => {
@@ -144,11 +149,24 @@ export function HotDealsList() {
     <div className="mt-6">
       {/* The same boxes as the search form: origin and destination as one, with swap, then the date.
           Where it is a single row it stays under the header while the list scrolls. */}
-      {/* Held under the header, the row sits on a white band that runs the full width of the page. */}
-      {stuck > 0 && <div aria-hidden="true" style={{ height: stuck }} className="fixed inset-x-0 top-16 z-[19] border-b border-line/60 bg-surface shadow-card" data-testid="deal-filters-band" />}
+      {/*
+        Held under the header, the row sits on a white band that runs the full width of the page.
+        The band is always there and only fades in, and the row itself keeps its size and padding,
+        so nothing shifts at the moment it is caught.
+      */}
+      {held !== 0 && (
+        <div
+          aria-hidden="true"
+          style={{ height: Math.abs(held) }}
+          className={cn('pointer-events-none fixed inset-x-0 top-16 z-[19] border-b border-line/60 bg-surface shadow-card transition-opacity duration-200 ease-out', stuck ? 'opacity-100' : 'opacity-0')}
+          data-testid="deal-filters-band"
+          data-stuck={stuck}
+        />
+      )}
       <form
         id="deal-filters"
-        className={cn('flex flex-col gap-2.5 bg-surface p-4 md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch', stuck > 0 ? 'md:px-0' : 'rounded-card shadow-card')} onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
+        className={cn('flex flex-col gap-2.5 rounded-card bg-surface p-4 transition-shadow duration-200 ease-out md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch', stuck ? 'shadow-none' : 'shadow-card')}
+        onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
         <div className="min-w-0 md:flex-[2.2]">
           <RoutePicker
             from={withName(f.from, fromLookup)}

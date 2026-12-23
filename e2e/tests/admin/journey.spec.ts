@@ -8,6 +8,8 @@ import { createStaff, openAdminAs, signInStaffUi } from '../../support/staff';
 import { HOUR, fromKtm, ktmTime } from '../../support/time';
 import { chooseOption, chosenLabel, rupees } from '../../support/ui';
 
+// While a page streams in, the framework holds a hidden copy of it beside the one on screen for a moment.
+const searchSummary = (page: Page) => page.getByTestId('search-summary').filter({ visible: true });
 const card = (page: Page, vehicle: string) => page.getByTestId('vehicle-card').filter({ has: page.getByRole('heading', { name: vehicle, exact: true }) });
 
 /** Chooses the option whose text matches, once the list has loaded. */
@@ -158,7 +160,7 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
 
   await test.step('it appears in the public search with that price', async () => {
     await visitor.goto(searchUrl(await trip(blockedDay)));
-    await expect(visitor.getByTestId('search-summary')).toContainText(`One way: ${FLEET_CITY} → ${FLEET_DESTINATION}`);
+    await expect(searchSummary(visitor)).toContainText(`One way: ${FLEET_CITY} → ${FLEET_DESTINATION}`);
     const mine = card(visitor, name);
     await expect(mine).toHaveCount(1);
     // The vehicle's own fare, less its 10% discount, with the undiscounted fare struck through.
@@ -193,7 +195,7 @@ test('admin journey: add and list a vehicle, take a cash booking through to comp
     await expect(calendar.getByTestId('calendar-day').filter({ hasText: 'blocked' })).toHaveCount(1);
 
     await visitor.goto(searchUrl(await trip(blockedDay)));
-    await expect(visitor.getByTestId('search-summary')).toBeVisible();
+    await expect(searchSummary(visitor)).toBeVisible();
     await expect(visitor.getByTestId('result-count')).toBeVisible();
     await expect(card(visitor, name)).toHaveCount(0);
 

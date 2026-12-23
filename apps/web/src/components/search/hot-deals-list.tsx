@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useOptimistic, useState, useTransition } from 'react';
+import { useCallback, useMemo, useOptimistic, useState, useTransition, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { DatePicker, RoutePicker, type PickedLocation } from '@/components/ui/controls';
@@ -22,6 +22,24 @@ const idLike = (v: string | null) => (v && /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v :
 const isEngine = (v: string): v is EngineType => v === 'PETROL' || v === 'DIESEL' || v === 'ELECTRIC';
 const SORT_KEYS = ['price_asc', 'price_desc', 'year_desc', 'year_asc'];
 
+const HEADER_PX = 64;
+const subscribeScroll = (cb: () => void) => {
+  window.addEventListener('scroll', cb, { passive: true });
+  window.addEventListener('resize', cb);
+  return () => {
+    window.removeEventListener('scroll', cb);
+    window.removeEventListener('resize', cb);
+  };
+};
+/** The height of the filter row while it is held under the header, 0 while it is in its own place. */
+const stuckHeight = (): number => {
+  const el = document.getElementById('deal-filters');
+  if (!el || getComputedStyle(el).position !== 'sticky') return 0;
+  const box = el.getBoundingClientRect();
+  return box.top <= HEADER_PX + 0.5 ? Math.round(box.height) : 0;
+};
+const notStuck = () => 0;
+
 /** Hot deals with their filters kept in the URL, so a filtered list can be shared. */
 export function HotDealsList() {
   const router = useRouter();
@@ -29,6 +47,7 @@ export function HotDealsList() {
   const hydrated = useHydrated();
   const minute = useMinute();
   const [drawer, setDrawer] = useState(false);
+  const stuck = useSyncExternalStore(subscribeScroll, stuckHeight, notStuck);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
 
   const f = useMemo(() => {
@@ -125,7 +144,11 @@ export function HotDealsList() {
     <div className="mt-6">
       {/* The same boxes as the search form: origin and destination as one, with swap, then the date.
           Where it is a single row it stays under the header while the list scrolls. */}
-      <form className="flex flex-col gap-2.5 rounded-card bg-surface p-4 shadow-card md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch" onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
+      {/* Held under the header, the row sits on a white band that runs the full width of the page. */}
+      {stuck > 0 && <div aria-hidden="true" style={{ height: stuck }} className="fixed inset-x-0 top-16 z-[19] border-b border-line/60 bg-surface shadow-card" data-testid="deal-filters-band" />}
+      <form
+        id="deal-filters"
+        className={cn('flex flex-col gap-2.5 bg-surface p-4 md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch', stuck > 0 ? 'md:px-0' : 'rounded-card shadow-card')} onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
         <div className="min-w-0 md:flex-[2.2]">
           <RoutePicker
             from={withName(f.from, fromLookup)}

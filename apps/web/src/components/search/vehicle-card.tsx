@@ -73,7 +73,9 @@ export function VehicleCard({ vehicle, price, terms, tripLine, whenLine, selecti
     <article className="flex flex-col rounded-card bg-surface p-4 shadow-card" data-testid="vehicle-card" data-vehicle-id={vehicle.id}>
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-bold">{vehicle.name}</h3>
+          <h3 className="truncate text-lg font-bold" title={vehicle.name}>
+            {vehicle.name}
+          </h3>
           <p className="text-sm font-semibold text-secondary">{vehicle.vehicleType.name}</p>
         </div>
         <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-secondary" title={`Operated by ${vehicle.supplier.name}`}>
@@ -84,7 +86,7 @@ export function VehicleCard({ vehicle, price, terms, tripLine, whenLine, selecti
               {vehicle.supplier.name.slice(0, 1).toUpperCase()}
             </span>
           )}
-          <span className="max-w-24 truncate">{vehicle.supplier.name}</span>
+          <span className="max-w-20 truncate">{vehicle.supplier.name}</span>
         </span>
       </header>
 
@@ -102,7 +104,7 @@ export function VehicleCard({ vehicle, price, terms, tripLine, whenLine, selecti
 
       <footer className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line/40 pt-4">
         <PriceTag price={price} />
-        <span className="flex gap-2">
+        <span className="flex grow justify-end gap-2 [&>button]:grow sm:[&>button]:max-w-40">
           <Button variant="outline" onClick={() => setInfo(true)} data-testid="vehicle-info">
             View info
           </Button>

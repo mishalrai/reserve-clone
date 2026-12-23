@@ -215,7 +215,7 @@ export function SearchResults() {
               </div>
             )
           ) : !data ? (
-            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3" aria-hidden="true">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
               {Array.from({ length: 4 }, (_, i) => (
                 <Skeleton key={i} className="h-80" />
               ))}
@@ -239,7 +239,7 @@ export function SearchResults() {
             </EmptyState>
           ) : (
             <>
-              <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {data.items.map(({ vehicle, price }) => (
                   <VehicleCard
                     key={vehicle.id}

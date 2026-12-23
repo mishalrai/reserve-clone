@@ -17,6 +17,7 @@ import { formatDateTime } from '@/lib/time';
 import type { SearchResult, SearchSummary, VehicleType } from '@/lib/types';
 import { useHold } from '@/lib/use-hold';
 import { Filters } from './filters';
+import { SearchBand, openSearch } from './search-band';
 import { SearchCard, type SearchPreset } from './search-card';
 import { VehicleCard } from './vehicle-card';
 
@@ -44,7 +45,6 @@ export function SearchResults() {
   const { state, problem } = useMemo(() => parseSearch(new URLSearchParams(qs)), [qs]);
   const partial = useMemo(() => partialSearch(new URLSearchParams(qs)), [qs]);
   const settings = useSettings();
-  const [changing, setChanging] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
   const query = useQuery(state ? `search:${searchHref(state)}` : null, (signal) =>
@@ -129,15 +129,21 @@ export function SearchResults() {
       : { cityId: state.from, packageId: state.packageId, planId: state.planId }),
   };
 
+  /** Brings the form at the top of the page into use, wherever the page is scrolled to. */
+  const changeSearch = () => openSearch('where');
+
   const code = errorCode(query.error);
   const failed = query.error !== undefined && query.error !== null;
   const filters = (prefix: string) => <Filters idPrefix={prefix} engine={shown.engine} sort={shown.sort} onEngine={(engine) => update({ engine })} onSort={(sort) => update({ sort })} />;
 
   return (
     <div>
-      {/* Summary bar */}
+      {/* The same search form as the home page, filled in with this search: change anything and search again. */}
+      <SearchBand key="band" preset={preset} formKey={`${qs}:${pickupName ?? ''}:${destinationName ?? ''}`} />
+
+      {/* What was searched, in one line. */}
       <section className="bg-tint" aria-label="Your search" data-testid="search-summary">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 md:px-8 xl:px-gutter">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-10 md:px-8 xl:px-gutter">
           <div className="min-w-0 text-sm">
             <p className="font-bold text-primary-dark" data-testid="search-trip-line">
               {summary ? tripLineOf(summary) : pendingLine}
@@ -159,7 +165,7 @@ export function SearchResults() {
               ) : null}
             </p>
           </div>
-          <Button variant="outline" onClick={() => setChanging(true)} data-testid="search-change">
+          <Button variant="outline" size="sm" onClick={changeSearch} data-testid="search-change">
             Change
           </Button>
         </div>
@@ -194,7 +200,7 @@ export function SearchResults() {
                 title="We do not serve this route yet"
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
-                    <Button onClick={() => setChanging(true)}>Change search</Button>
+                    <Button onClick={changeSearch}>Change search</Button>
                     <SupportPhone className="inline-flex min-h-11 items-center gap-2 rounded-btn border border-primary px-4 text-sm font-semibold text-primary" testId="route-not-served-call">
                       <Icon name="phone" size={16} /> Call{' '}
                     </SupportPhone>
@@ -207,7 +213,7 @@ export function SearchResults() {
               <div data-testid="search-error">
                 <Alert title="This search could not be run">{tripErrorMessage(code, errorMessage(query.error))}</Alert>
                 <div className="mt-4 flex gap-2">
-                  <Button onClick={() => setChanging(true)}>Change search</Button>
+                  <Button onClick={changeSearch}>Change search</Button>
                   <Button variant="outline" onClick={query.reload}>
                     Try again
                   </Button>
@@ -231,7 +237,7 @@ export function SearchResults() {
                       Clear filters
                     </Button>
                   )}
-                  <Button onClick={() => setChanging(true)}>Change search</Button>
+                  <Button onClick={changeSearch}>Change search</Button>
                 </div>
               }
             >
@@ -267,12 +273,6 @@ export function SearchResults() {
         </section>
       </div>
 
-      <Dialog open={changing} onClose={() => setChanging(false)} title="Change your search" size="lg" testId="search-change-dialog">
-        {/* The time pickers open below their fields, so leave room for them inside the dialog. */}
-        <div className="min-h-[30rem]">
-          <SearchCard key={`${qs}:${pickupName ?? ''}:${destinationName ?? ''}`} preset={preset} onSubmitted={() => setChanging(false)} floatingButton={false} />
-        </div>
-      </Dialog>
 
       <Dialog open={drawer} onClose={() => setDrawer(false)} title="Filter & sort" variant="drawer" testId="filter-drawer" footer={<Button className="w-full" onClick={() => setDrawer(false)} data-testid="filter-apply">Show results</Button>}>
         {filters('mobile')}

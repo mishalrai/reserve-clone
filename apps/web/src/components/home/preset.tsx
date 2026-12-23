@@ -1,10 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { openSearch } from '@/components/search/search-band';
 import type { SearchPreset } from '@/components/search/search-card';
-
-/** Asks the home search to open (it may be collapsed into the compact bar). `detail` names the field to start in. */
-export const OPEN_SEARCH = 'mgo:open-search';
 
 const PresetContext = createContext<(preset: SearchPreset) => void>(() => {});
 
@@ -22,7 +20,7 @@ export function HomePresetProvider({ children }: { children: ReactNode }) {
   const apply = useCallback((preset: SearchPreset) => {
     setState((s) => ({ preset, version: s.version + 1 }));
     // The search form is always within reach at the top of the screen: open it at the date field.
-    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent(OPEN_SEARCH, { detail: 'when' })));
+    requestAnimationFrame(() => openSearch('when'));
   }, []);
   const value = useMemo(() => state, [state]);
   return (

@@ -451,21 +451,27 @@ dialog::backdrop {
   --search-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --search-time: 420ms;
 }
-.search-band[data-hidden='true'] {
-  visibility: hidden;
+.search-band > * {
+  transform-origin: top center;
 }
 /*
- * The wipe is an animation, not a resting style: a clip left on the band would also cut off the
- * date picker and place list that open below it. It runs only after the page has first been
- * scrolled (`data-anim`), so the form does not wipe in on page load.
+ * Lifted out over the page from the compact bar, the band wipes down from the header while its
+ * contents grow into place, and wipes back up when put away. These are animations, not resting
+ * styles: a clip left on the band would also cut off the date picker and place list that open
+ * below it. The negative bottom edge keeps the Search button, which hangs below the band, in view.
  */
-.search-band[data-anim='true'][data-hidden='false'] {
+.search-band[data-lifted='open'] {
   animation: search-band-in var(--search-time) var(--search-ease);
 }
-.search-band[data-anim='true'][data-hidden='true'] {
-  animation: search-band-out var(--search-time) var(--search-ease);
+.search-band[data-lifted='open'] > * {
+  animation: search-form-in var(--search-time) var(--search-ease);
 }
-/* The negative bottom edge keeps the Search button, which hangs below the band, in view. */
+.search-band[data-lifted='closing'] {
+  animation: search-band-out var(--search-time) var(--search-ease) forwards;
+}
+.search-band[data-lifted='closing'] > * {
+  animation: search-form-out var(--search-time) var(--search-ease) forwards;
+}
 @keyframes search-band-in {
   from {
     clip-path: inset(0 0 100% 0);
@@ -476,24 +482,23 @@ dialog::backdrop {
 }
 @keyframes search-band-out {
   from {
-    visibility: visible;
     clip-path: inset(0 0 -4rem 0);
   }
   to {
-    visibility: visible;
     clip-path: inset(0 0 100% 0);
   }
 }
-.search-band > * {
-  transform-origin: top center;
-  transition:
-    transform var(--search-time) var(--search-ease),
-    opacity 320ms ease;
+@keyframes search-form-in {
+  from {
+    transform: translateY(-1.5rem) scale(0.94);
+    opacity: 0;
+  }
 }
-.search-band[data-hidden='true'] > * {
-  transform: translateY(-1.5rem) scale(0.94);
-  opacity: 0;
-  transition-duration: var(--search-time), 220ms;
+@keyframes search-form-out {
+  to {
+    transform: translateY(-1.5rem) scale(0.94);
+    opacity: 0;
+  }
 }
 .search-compact {
   transform-origin: top center;

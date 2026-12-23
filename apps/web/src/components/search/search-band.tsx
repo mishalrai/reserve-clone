@@ -27,52 +27,29 @@ const TARGET: Record<Exclude<Field, 'submit'>, string[]> = {
   what: ['[data-testid="search-vehicle-type"]'],
 };
 
-/** Past this many pixels the page counts as scrolled. */
-const THRESHOLD = 8;
-/** Height of the site header the form is pinned under, and the Search button that hangs below the form. */
+/** Height of the site header, and of the Search button that hangs below the form. */
 const HEADER_PX = 64;
-const OVERHANG_PX = 32;
-
-/** A list, calendar or sheet belonging to the form is open. */
-const hasOpenPopover = (root: HTMLElement): boolean => root.querySelector('[data-popover], [role="combobox"][aria-expanded="true"], [aria-haspopup][aria-expanded="true"]') !== null;
-
-type Mode =
-  /** The form does not fit on this screen under the header: it stays an ordinary part of the page. */
-  | 'plain'
-  /** Pinned under the header and shown in full. */
-  | 'full'
-  /** Scrolled away from the top and not in use: folded into the compact bar. */
-  | 'scrolled';
+const OVERHANG_PX = 28;
+/** How long the form takes to unfold or fold when opened from the compact bar (`--search-time` in globals.css). */
+const MOVE_MS = 420;
 
 const subscribe = (cb: () => void) => {
-  // Besides scrolling, anything that can open or close a list, or move focus in or out of the form.
-  const win = ['scroll', 'resize'] as const;
-  const doc = ['focusin', 'focusout', 'pointerup', 'keyup'] as const;
-  win.forEach((type) => window.addEventListener(type, cb, { passive: true }));
-  doc.forEach((type) => document.addEventListener(type, cb));
+  window.addEventListener('scroll', cb, { passive: true });
+  window.addEventListener('resize', cb);
   return () => {
-    win.forEach((type) => window.removeEventListener(type, cb));
-    doc.forEach((type) => document.removeEventListener(type, cb));
+    window.removeEventListener('scroll', cb);
+    window.removeEventListener('resize', cb);
   };
 };
-
 /**
- * The form never folds away from under someone who is using it: not while focus is inside it,
- * and not while one of its lists or pickers is open (reaching the bottom of a calendar can
- * scroll the page a little). It also needs to fit on the screen to be pinned at all.
+ * True once the form's place on the page has scrolled up out of sight under the header. Until
+ * then the form is simply part of the page and moves with it.
  */
-function readMode(): Mode {
-  const root = document.getElementById('search');
-  if (!root) return 'full';
-  if (root.getBoundingClientRect().height + HEADER_PX + OVERHANG_PX > window.innerHeight) return 'plain';
-  if (window.scrollY <= THRESHOLD) return 'full';
-  if (root.contains(document.activeElement) || hasOpenPopover(root)) return 'full';
-  return 'scrolled';
-}
-const serverMode = (): Mode => 'full';
-
-/** A little longer than the unfold animation in globals.css (`--search-time`). */
-const OPEN_MS = 440;
+const hasPassed = (): boolean => {
+  const place = document.getElementById('search-place');
+  return place !== null && place.getBoundingClientRect().bottom + OVERHANG_PX <= HEADER_PX;
+};
+const notPassed = () => false;
 
 const START: SearchSummaryText = { tab: 'trips', where: 'Where to?', when: 'Any date', what: 'Any vehicle' };
 
@@ -80,13 +57,13 @@ const START: SearchSummaryText = { tab: 'trips', where: 'Where to?', when: 'Any 
  * The search form as a band under the header (home page and results page), behaving like the
  * search on large travel sites:
  *
- * - At the top of the page the whole form is shown in a white band under the header.
- *   (On a screen too short to hold it, it stays an ordinary part of the page and never folds.)
- * - As soon as the page is scrolled, the band tucks away and a compact bar takes its place:
- *   in the middle of the header on wide screens, in a slim strip under it on phones.
- * - Pressing a part of the compact bar opens the whole form again, in place, over a dimmed
- *   page, with that part ready to use. Escape or a press on the dimmed page closes it; so does
- *   returning to the top.
+ * - The whole form is part of the page. Scrolling moves it up and away like anything else; it
+ *   leaves no gap behind.
+ * - Once it has gone out of sight, a compact bar appears in its stead: in the middle of the
+ *   header on wide screens, in a slim strip under it on phones.
+ * - Pressing a part of the compact bar brings the whole form down over a dimmed page, with that
+ *   part ready to use. Escape, a press on the dimmed page, or scrolling back up to the form's own
+ *   place puts it away again.
  *
  * The form is one instance throughout, so what has been filled in is never lost.
  */
@@ -102,23 +79,28 @@ export function SearchBand({
   heading?: string;
 }) {
   const hydrated = useHydrated();
-  const mode = useSyncExternalStore(subscribe, readMode, serverMode);
-  const scrolled = mode === 'scrolled';
-  const [opened, setOpened] = useState(false);
-  /** Set once the page has been scrolled: from then on the form folds and unfolds with movement. */
-  const [animated, setAnimated] = useState(false);
+  const passed = useSyncExternalStore(subscribe, hasPassed, notPassed);
+  /** Brought down over the page from the compact bar: `closing` while it folds away again. */
+  const [lifted, setLifted] = useState<'no' | 'open' | 'closing'>('no');
+  /** The room the form takes on the page, kept while the form itself is lifted out over it. */
+  const [room, setRoom] = useState<number | null>(null);
   const [summary, setSummary] = useState<SearchSummaryText>(START);
   const band = useRef<HTMLDivElement>(null);
+  const timer = useRef<number | null>(null);
 
-  const compact = scrolled && !opened;
-  const overlaid = scrolled && opened;
+  const overlaid = passed && lifted !== 'no';
+  const compact = passed && lifted !== 'open';
+
+  const close = useCallback(() => {
+    setLifted((now) => (now === 'open' ? 'closing' : now));
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setLifted((now) => (now === 'closing' ? 'no' : now)), MOVE_MS);
+  }, []);
 
   const open = useCallback((field: Field, gentle = false) => {
-    setOpened(true);
-    // Wait for the form to finish unfolding before moving into it: lists and pickers open below it.
-    window.setTimeout(() => {
-      const root = band.current;
-      if (!root) return;
+    const root = band.current;
+    if (!root) return;
+    const use = () => {
       // Asked for by another part of the page, not by a press on the bar: if the customer has
       // already started using the form, leave them where they are.
       if (gentle && root.contains(document.activeElement)) return;
@@ -127,50 +109,46 @@ export function SearchBand({
         return;
       }
       const el = TARGET[field].map((sel) => root.querySelector<HTMLElement>(sel)).find(Boolean);
-      el?.focus();
+      el?.focus({ preventScroll: true });
       // Pickers and selects open on a press; the place box opens on focus.
       if (field !== 'where') el?.click();
-    }, OPEN_MS);
+    };
+    if (!hasPassed()) {
+      // The form is on screen (or nearly): bring it fully into view where it stands.
+      document.getElementById('search-place')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.setTimeout(use, 250);
+      return;
+    }
+    if (timer.current) window.clearTimeout(timer.current);
+    setRoom(root.offsetHeight);
+    setLifted('open');
+    // Wait for the form to finish unfolding before moving into it: lists and pickers open below it.
+    window.setTimeout(use, MOVE_MS + 20);
   }, []);
 
   useEffect(() => {
     const onScroll = () => {
-      // Back at the top the form is simply there; forget that it was opened by hand.
-      if (window.scrollY <= THRESHOLD) setOpened(false);
-      else setAnimated(true);
+      // Scrolled back up to the form's own place: it is simply there again.
+      if (!hasPassed()) setLifted('no');
     };
     const onOpen = (e: Event) => open(((e as CustomEvent<Field>).detail as Field | undefined) ?? 'when', true);
-    // Scrolling the page by hand with nothing open means the customer has moved on: let go of
-    // the field, so the form can fold away. (Scrolling done by the browser to show a control
-    // does not come through here, so it never takes the form away.)
-    const onGesture = (e: Event) => {
-      const root = band.current;
-      const active = document.activeElement;
-      if (!root || !(active instanceof HTMLElement) || !root.contains(active) || hasOpenPopover(root)) return;
-      if (e.target instanceof Node && root.contains(e.target)) return;
-      active.blur();
-    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('wheel', onGesture, { passive: true });
-    window.addEventListener('touchmove', onGesture, { passive: true });
     window.addEventListener(OPEN_SEARCH, onOpen);
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('wheel', onGesture);
-      window.removeEventListener('touchmove', onGesture);
       window.removeEventListener(OPEN_SEARCH, onOpen);
     };
   }, [open]);
 
   useEffect(() => {
-    if (!overlaid) return;
+    if (!overlaid || lifted !== 'open') return;
     // An open date picker or list takes Escape first and stops it; this only sees the next one.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpened(false);
+      if (e.key === 'Escape') close();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [overlaid]);
+  }, [overlaid, lifted, close]);
 
   // Lets the header move its own links out of the way of the compact bar.
   useEffect(() => {
@@ -212,11 +190,14 @@ export function SearchBand({
   return (
     <>
       <section
+        id="search-place"
         aria-labelledby={heading ? 'hero-title' : undefined}
         aria-label={heading ? undefined : 'Search'}
-        className={cn('z-20', mode === 'plain' ? 'relative' : 'sticky top-16', compact && 'pointer-events-none')}
+        // While the form is lifted out over the page, its place keeps its height so nothing below moves.
+        style={overlaid && room ? { minHeight: room } : undefined}
+        className="relative z-20"
         data-testid="search-band"
-        data-state={compact ? 'compact' : overlaid ? 'open' : 'full'}
+        data-state={overlaid && lifted === 'open' ? 'open' : compact ? 'compact' : 'full'}
       >
         {heading && (
           <h1 id="hero-title" className="sr-only">
@@ -224,22 +205,23 @@ export function SearchBand({
           </h1>
         )}
 
-        {/* The whole form, in a white band joined to the header. */}
-        <div ref={band} inert={compact} data-hidden={compact} data-anim={animated} className="search-band border-b border-line/60 bg-surface shadow-card">
+        {/* The whole form, in a white band. Out of sight it cannot be tabbed into. */}
+        <div
+          ref={band}
+          inert={passed && lifted !== 'open'}
+          data-lifted={overlaid ? lifted : undefined}
+          className={cn('search-band border-b border-line/60 bg-surface shadow-card', overlaid && 'fixed inset-x-0 top-16 z-20')}
+        >
           <div id="search" className="mx-auto max-w-[1440px] px-4 md:px-8 xl:px-gutter">
-            <SearchCard key={formKey} preset={preset} flat onSummary={setSummary} onSubmitted={() => setOpened(false)} />
+            <SearchCard key={formKey} preset={preset} flat onSummary={setSummary} onSubmitted={close} />
           </div>
         </div>
-
-        {/* Phones and tablets: the compact bar in a slim strip under the header. */}
-        <div
-          inert={!compact}
-          data-hidden={!compact}
-          className={cn('search-compact search-strip absolute inset-x-0 top-0 border-b border-line/60 bg-surface px-4 py-2 shadow-card lg:hidden', compact && 'pointer-events-auto')}
-        >
-          {bar}
-        </div>
       </section>
+
+      {/* Phones and tablets: the compact bar in a slim strip under the header. */}
+      <div inert={!compact} data-hidden={!compact} data-testid="compact-strip" className={cn('search-compact search-strip fixed inset-x-0 top-16 z-20 border-b border-line/60 bg-surface px-4 py-2 shadow-card lg:hidden', !compact && 'pointer-events-none')}>
+        {bar}
+      </div>
 
       {/* Wide screens: the compact bar in the middle of the header. */}
       {slot &&
@@ -250,8 +232,8 @@ export function SearchBand({
           slot,
         )}
 
-      {/* The page behind an opened form: dimmed, and a press on it closes the form. */}
-      <div aria-hidden="true" onClick={() => setOpened(false)} data-hidden={!overlaid} className={cn('search-dim fixed inset-0 z-[15] bg-ink/25', !overlaid && 'pointer-events-none')} data-testid="search-overlay" />
+      {/* The page behind a lifted form: dimmed, and a press on it puts the form away. */}
+      <div aria-hidden="true" onClick={close} data-hidden={!(overlaid && lifted === 'open')} className={cn('search-dim fixed inset-0 z-[15] bg-ink/25', !(overlaid && lifted === 'open') && 'pointer-events-none')} data-testid="search-overlay" />
     </>
   );
 }

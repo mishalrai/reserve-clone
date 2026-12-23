@@ -102,7 +102,7 @@ export function VehicleCard({ vehicle, price, terms, tripLine, whenLine, selecti
         <Spec icon="gear">{vehicle.gear === 'AUTOMATIC' ? 'Automatic' : 'Manual'}</Spec>
       </div>
 
-      <footer className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line/40 pt-4">
+      <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/40 pt-4">
         <PriceTag price={price} />
         <span className="flex grow justify-end gap-2 [&>button]:grow sm:[&>button]:max-w-40">
           <Button variant="outline" onClick={() => setInfo(true)} data-testid="vehicle-info">

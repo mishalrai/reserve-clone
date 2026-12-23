@@ -86,7 +86,7 @@ export function DealCard({ deal, selecting, disabled, onSelect }: { deal: HotDea
         <Spec icon="seat">{v.seats} seats</Spec>
         <Spec icon="calendar">{v.year}</Spec>
       </div>
-      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+      <div className="mt-auto flex items-center justify-between gap-3 pt-4">
         <span className="text-xl font-extrabold text-hot" data-testid="deal-price">
           {formatMoney(deal.pricePaisa)}
         </span>

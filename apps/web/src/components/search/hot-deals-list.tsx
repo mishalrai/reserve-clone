@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useOptimistic, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { DatePicker, LocationAutocomplete, type PickedLocation } from '@/components/ui/controls';
+import { DatePicker, RoutePicker, type PickedLocation } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/icons';
 import { Alert, EmptyState, Pagination, Skeleton } from '@/components/ui/misc';
 import { api, errorMessage } from '@/lib/api';
@@ -123,30 +123,31 @@ export function HotDealsList() {
 
   return (
     <div className="mt-6">
-      <form className="grid gap-4 rounded-card bg-surface p-4 shadow-card md:grid-cols-[1fr_1fr_14rem_auto] md:items-end" onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
-        <LocationAutocomplete
-          label="Pickup location"
-          placeholder="Any pickup"
-          value={withName(f.from, fromLookup)}
-          onChange={(v) => {
-            remember(v);
-            setFilters({ from: v?.id ?? '' });
-          }}
-          testId="deal-from"
-        />
-        <LocationAutocomplete
-          label="Destination"
-          placeholder="Any destination"
-          value={withName(f.to, toLookup)}
-          onChange={(v) => {
-            remember(v);
-            setFilters({ to: v?.id ?? '' });
-          }}
-          excludeId={f.from || undefined}
-          testId="deal-to"
-        />
-        <DatePicker label="Pickup date" value={f.date} min={today} onChange={(date) => setFilters({ date })} data-testid="deal-date" />
-        <Button variant="outline" disabled={!hasFilters && !f.sort} onClick={() => router.replace('/hot-deals', { scroll: false })} data-testid="deal-clear">
+      {/* The same boxes as the search form: origin and destination as one, with swap, then the date. */}
+      <form className="flex flex-col gap-2.5 rounded-card bg-surface p-4 shadow-card md:flex-row md:items-stretch" onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
+        <div className="min-w-0 md:flex-[2.2]">
+          <RoutePicker
+            from={withName(f.from, fromLookup)}
+            to={withName(f.to, toLookup)}
+            onFrom={(v) => {
+              remember(v);
+              setFilters({ from: v?.id ?? '' });
+            }}
+            onTo={(v) => {
+              remember(v);
+              setFilters({ to: v?.id ?? '' });
+            }}
+            onSwap={() => setFilters({ from: f.to, to: f.from })}
+            fromPlaceholder="Any pickup"
+            toPlaceholder="Any destination"
+            fromTestId="deal-from"
+            toTestId="deal-to"
+          />
+        </div>
+        <div className="seg min-w-0 md:flex-1">
+          <DatePicker label="Pickup date" value={f.date} min={today} onChange={(date) => setFilters({ date })} data-testid="deal-date" />
+        </div>
+        <Button variant="outline" className="md:h-auto md:self-stretch md:px-6" disabled={!hasFilters && !f.sort} onClick={() => router.replace('/hot-deals', { scroll: false })} data-testid="deal-clear">
           Clear
         </Button>
       </form>

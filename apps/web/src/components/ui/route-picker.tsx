@@ -206,13 +206,31 @@ interface RoutePickerProps {
   destinationDisabled?: boolean;
   fromError?: string | null;
   toError?: string | null;
+  /** Wording and test ids for uses other than the search form (the hot deals filter). */
+  fromPlaceholder?: string;
+  toPlaceholder?: string;
+  fromTestId?: string;
+  toTestId?: string;
 }
 
 /**
  * Origin and destination as one box: two halves with a swap button on the divider between
  * them. Swapping is offered whenever there is something to swap.
  */
-export function RoutePicker({ from, to, onFrom, onTo, onSwap, destinationDisabled, fromError, toError }: RoutePickerProps) {
+export function RoutePicker({
+  from,
+  to,
+  onFrom,
+  onTo,
+  onSwap,
+  destinationDisabled,
+  fromError,
+  toError,
+  fromPlaceholder = 'Pickup city, airport, hotel',
+  toPlaceholder = 'Where to?',
+  fromTestId = 'search-from',
+  toTestId = 'search-to',
+}: RoutePickerProps) {
   const canSwap = !destinationDisabled && Boolean(from || to);
   return (
     <div
@@ -222,17 +240,17 @@ export function RoutePicker({ from, to, onFrom, onTo, onSwap, destinationDisable
       aria-label="Route"
       data-testid="route-picker"
     >
-      <RouteHalf label="Origin" placeholder="Pickup city, airport, hotel" value={from} onChange={onFrom} error={fromError} testId="search-from" align="start" />
+      <RouteHalf label="Origin" placeholder={fromPlaceholder} value={from} onChange={onFrom} error={fromError} testId={fromTestId} align="start" />
       <RouteHalf
         label="Destination"
-        placeholder="Where to?"
+        placeholder={toPlaceholder}
         value={destinationDisabled ? null : to}
         onChange={onTo}
         excludeId={from?.id}
         disabled={destinationDisabled}
         disabledText="No destination"
         error={toError}
-        testId="search-to"
+        testId={toTestId}
         align="end"
       />
       <button

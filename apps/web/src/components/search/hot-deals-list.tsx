@@ -151,8 +151,8 @@ export function HotDealsList() {
           Where it is a single row it stays under the header while the list scrolls. */}
       {/*
         Held under the header, the row sits on a white band that runs the full width of the page.
-        The band is always there and only fades in, and the row itself keeps its size and padding,
-        so nothing shifts at the moment it is caught.
+        The band is always there and only fades in, and the row itself never changes size or
+        position, so nothing shifts at the moment it is caught.
       */}
       {held !== 0 && (
         <div
@@ -165,7 +165,8 @@ export function HotDealsList() {
       )}
       <form
         id="deal-filters"
-        className={cn('flex flex-col gap-2.5 rounded-card bg-surface p-4 transition-shadow duration-200 ease-out md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch', stuck ? 'shadow-none' : 'shadow-card')}
+        // No card of its own: the boxes run from one edge of the page's content to the other, in both states.
+        className="flex flex-col gap-2.5 py-4 md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch"
         onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
         <div className="min-w-0 md:flex-[2.2]">
           <RoutePicker

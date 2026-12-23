@@ -51,7 +51,8 @@ test('home', async ({ page }, testInfo) => {
   await expectReachable(page, page.getByTestId('search-submit'));
   await expectReachable(page, page.getByTestId('search-pickup-at'));
   await expectReachable(page, page.getByTestId('home-explore-deals'));
-  await expectReachable(page, page.getByTestId('newsletter-submit'));
+  // The last thing on the page: the footer's links.
+  await expectReachable(page, page.getByTestId('footer-terms'));
 
   // Once the search form has scrolled out of sight, a compact bar stands in for it: in the middle of the header on wide
   // screens (where it takes the place of the header links), in a strip under it on narrow ones.

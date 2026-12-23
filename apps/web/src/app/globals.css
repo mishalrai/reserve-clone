@@ -27,11 +27,9 @@
   --color-info-tint: #e2edff;
   --color-warn: #8a5300;
   --color-warn-tint: #fff3d6;
-  /* Accent on the blue bands (newsletter): focus rings that must show against primary. */
-  --color-sun: #ffd166;
 
   /*
-   * One corner radius for the whole app: every control, tab, card, chip and banner is 4px.
+   * One corner radius for the whole app: every control, tab, card and chip is 4px.
    * The names are kept so each kind of element can be tuned again from here if needed.
    * There are no exceptions: avatars, icon buttons, radio dots and the switch thumb are 4px too.
    */
@@ -40,7 +38,6 @@
   --radius-card: 4px;
   --radius-pill: 4px;
   --radius-seg: 4px;
-  --radius-banner: 4px;
 
   --shadow-card: 0 1px 2px rgb(26 32 44 / 0.04), 0 4px 16px rgb(26 32 44 / 0.05);
   --shadow-pop: 0 8px 30px rgb(26 32 44 / 0.16);

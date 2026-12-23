@@ -31,18 +31,15 @@ const subscribeScroll = (cb: () => void) => {
     window.removeEventListener('resize', cb);
   };
 };
-/**
- * The height of the filter row where it can be held under the header (0 where it cannot, on
- * phones): positive while it is being held there, negative while it is in its own place.
- */
-const stuckHeight = (): number => {
+/** True while the filter row is being held under the header (never on phones, where it is not held). */
+const isStuck = (): boolean => {
   const el = document.getElementById('deal-filters');
-  if (!el || getComputedStyle(el).position !== 'sticky') return 0;
-  const box = el.getBoundingClientRect();
-  const height = Math.round(box.height);
-  return box.top <= HEADER_PX + 0.5 ? height : -height;
+  return el !== null && getComputedStyle(el).position === 'sticky' && el.getBoundingClientRect().top <= HEADER_PX + 0.5;
 };
-const notStuck = () => 0;
+const notStuck = () => false;
+
+/** The page's content width, shared by every row of this page. */
+const CONTAINER = 'mx-auto max-w-[1440px] px-4 md:px-8 xl:px-gutter';
 
 /** Hot deals with their filters kept in the URL, so a filtered list can be shared. */
 export function HotDealsList() {
@@ -51,8 +48,7 @@ export function HotDealsList() {
   const hydrated = useHydrated();
   const minute = useMinute();
   const [drawer, setDrawer] = useState(false);
-  const held = useSyncExternalStore(subscribeScroll, stuckHeight, notStuck);
-  const stuck = held > 0;
+  const stuck = useSyncExternalStore(subscribeScroll, isStuck, notStuck);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
 
   const f = useMemo(() => {
@@ -146,28 +142,19 @@ export function HotDealsList() {
   const sidebar = (prefix: string) => <Filters idPrefix={prefix} engine={shown.engine} sort={shown.sort} onEngine={(engine) => setFilters({ engine })} onSort={(sort) => setFilters({ sort })} />;
 
   return (
-    <div className="mt-6">
-      {/* The same boxes as the search form: origin and destination as one, with swap, then the date.
-          Where it is a single row it stays under the header while the list scrolls. */}
+    <div>
       {/*
-        Held under the header, the row sits on a white band that runs the full width of the page.
-        The band is always there and only fades in, and the row itself never changes size or
-        position, so nothing shifts at the moment it is caught.
+        The filter belongs to the white section at the top of the page (title, filter, popular
+        routes), set apart from the list below. It is a full-width row of that section, so where
+        it is a single row it can stay under the header, still white from edge to edge, while the
+        list scrolls. Its size never changes; only the line and shadow under it fade in.
       */}
-      {held !== 0 && (
-        <div
-          aria-hidden="true"
-          style={{ height: Math.abs(held) }}
-          className={cn('pointer-events-none fixed inset-x-0 top-16 z-[19] border-b border-line/60 bg-surface shadow-card transition-opacity duration-200 ease-out', stuck ? 'opacity-100' : 'opacity-0')}
-          data-testid="deal-filters-band"
-          data-stuck={stuck}
-        />
-      )}
-      <form
+      <div
         id="deal-filters"
-        // No card of its own: the boxes run from one edge of the page's content to the other, in both states.
-        className="flex flex-col gap-2.5 py-4 md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch"
-        onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
+        className={cn('border-b bg-surface transition-[box-shadow,border-color] duration-200 ease-out md:sticky md:top-16 md:z-20', stuck ? 'border-line/60 shadow-card' : 'border-transparent')}
+        data-stuck={stuck}
+      >
+      <form className={cn(CONTAINER, 'flex flex-col gap-2.5 py-3 md:flex-row md:items-stretch')} onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
         <div className="min-w-0 md:flex-[2.2]">
           <RoutePicker
             from={withName(f.from, fromLookup)}
@@ -194,9 +181,13 @@ export function HotDealsList() {
           Clear
         </Button>
       </form>
+      </div>
 
+      {/* The rest of the white section; its lower edge is where the list begins. */}
+      <div className="border-b border-line/60 bg-surface shadow-card">
+        <div className={cn(CONTAINER, routes.length > 0 ? 'pb-6 pt-2' : 'pb-3')}>
       {routes.length > 0 && (
-        <section className="mt-5" aria-label="Popular routes">
+        <section aria-label="Popular routes">
           <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-secondary">Popular routes</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             {visibleRoutes.map((r) => {
@@ -222,9 +213,11 @@ export function HotDealsList() {
           </div>
         </section>
       )}
+        </div>
+      </div>
 
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="hidden self-start rounded-card bg-surface p-6 shadow-card lg:sticky lg:top-[11.5rem] lg:block" aria-label="Engine and sort">
+      <div className={cn(CONTAINER, 'grid grid-cols-[minmax(0,1fr)] gap-6 py-6 lg:grid-cols-[260px_minmax(0,1fr)]')}>
+        <aside className="hidden self-start rounded-card bg-surface p-6 shadow-card lg:sticky lg:top-[10.75rem] lg:block" aria-label="Engine and sort">
           {sidebar('desktop')}
         </aside>
         <section aria-label="Deals" aria-busy={query.loading}>

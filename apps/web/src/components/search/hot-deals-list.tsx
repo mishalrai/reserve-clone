@@ -123,8 +123,9 @@ export function HotDealsList() {
 
   return (
     <div className="mt-6">
-      {/* The same boxes as the search form: origin and destination as one, with swap, then the date. */}
-      <form className="flex flex-col gap-2.5 rounded-card bg-surface p-4 shadow-card md:flex-row md:items-stretch" onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
+      {/* The same boxes as the search form: origin and destination as one, with swap, then the date.
+          Where it is a single row it stays under the header while the list scrolls. */}
+      <form className="flex flex-col gap-2.5 rounded-card bg-surface p-4 shadow-card md:sticky md:top-16 md:z-20 md:flex-row md:items-stretch" onSubmit={(e) => e.preventDefault()} aria-label="Filter deals" data-testid="deal-filters">
         <div className="min-w-0 md:flex-[2.2]">
           <RoutePicker
             from={withName(f.from, fromLookup)}
@@ -181,7 +182,7 @@ export function HotDealsList() {
       )}
 
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="hidden self-start rounded-card bg-surface p-6 shadow-card lg:sticky lg:top-20 lg:block" aria-label="Engine and sort">
+        <aside className="hidden self-start rounded-card bg-surface p-6 shadow-card lg:sticky lg:top-[11.5rem] lg:block" aria-label="Engine and sort">
           {sidebar('desktop')}
         </aside>
         <section aria-label="Deals" aria-busy={query.loading}>
